@@ -24,12 +24,17 @@ from django.urls import path,include
   #  path("crear-usuario/", views.crear_usuario_prueba_view, name="crear_usuario_prueba"),
 #]
 
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("inicioSesion.urls")),
     path("api/archivos/", include("cargarDatos.urls")),
-    path("api/resultados/", include("resultados.urls")) ,
- ]
+    path("api/resultados/", include("resultados.urls")),
+    path("api/exportar/", include("exportarPDF.urls")),
+     # Módulo experimental de inteligencia artificial
+    path("api/analisis-ia/", include("analisisIA.urls")),
+]
+
 
 # Endpoints finales:
 #   POST http://localhost:8000/api/iniciar/

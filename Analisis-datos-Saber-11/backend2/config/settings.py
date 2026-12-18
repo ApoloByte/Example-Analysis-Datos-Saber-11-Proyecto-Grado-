@@ -42,17 +42,23 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'corsheaders',
-    'inicioSesion', 'instituciones', 'cargarDatos', 'resultados'
+    'inicioSesion', 'instituciones', 'cargarDatos', 'resultados', 'exportarPDF', "analisisIA",
 ]
 
-
+# Permite solicitudes desde el frontend React
 CORS_ALLOWED_ORIGINS = [
-       # Plataforma general
-    "http://localhost:5173",
+    "http://localhost:5175",
+    "http://127.0.0.1:5175",
+]
 
-    # Frontend del módulo de análisis
-    "http://localhost:5174",
-    ]
+# Permite el intercambio de cookies entre React y Django
+CORS_ALLOW_CREDENTIALS = True
+
+# Autoriza estos orígenes para solicitudes protegidas por CSRF
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:5175",
+    "http://127.0.0.1:5175",
+]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -68,7 +74,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-ROOT_URLCONF = 'backend2.urls'
+ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
     {
@@ -85,12 +91,12 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'backend2.wsgi.application'
+WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
+# TODO: pasar a variables de entorno dentro de un archivo de configuración .env
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
