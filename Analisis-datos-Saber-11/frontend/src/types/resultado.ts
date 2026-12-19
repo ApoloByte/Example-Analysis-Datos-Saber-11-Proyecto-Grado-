@@ -1,5 +1,6 @@
 
 // Representa un registro procesado por nuestro ETL
+// Representa un registro procesado por nuestro ETL
 export interface ResultadoSaber11 {
   codigo_icfes?: string | null;
   codigo_dane: string | null;
@@ -7,18 +8,21 @@ export interface ResultadoSaber11 {
   ciudad: string;
   anio: number;
   periodo: number | null;
+
+  // Resultados Saber 11
   puntaje_global?: number | null;
   lectura_critica: number | null;
   matematicas: number | null;
   ciencias_sociales: number | null;
   ciencias_naturales: number | null;
   ingles: number | null;
+
   estado_dane: string;
-  // Campos opcionales usados por los filtros y el dashboard integral.
+
+  // Campos opcionales
   codigo_municipio?: string | null;
   departamento?: string | null;
   naturaleza?: string | null;
-  puntaje_global?: number | null;
   periodo_icfes?: string | null;
 }
 

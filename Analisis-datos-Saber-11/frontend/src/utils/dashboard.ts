@@ -1,6 +1,3 @@
-// Utilidades del dashboard integral: filtros, indicadores y cálculos
-// auxiliares que se usan tanto en la vista como en la exportación de informes.
-
 import type { AreaSaber11 } from "../components/FiltrosGraficas";
 import type { ResultadoSaber11 } from "../types/resultado";
 
@@ -17,14 +14,17 @@ export type SeccionInforme =
   | "instituciones"
   | "historico";
 
+// Filtros del dashboard
 export interface FiltrosDashboard {
   anio: string;
-  periodo: string;
   institucion: string;
+  area: AreaSaber11;
+
+  // Compatibilidad temporal con otros componentes
+  periodo: string;
   municipio: string;
   departamento: string;
   naturaleza: string;
-  area: AreaSaber11;
 }
 
 export interface VariacionHistorica {
@@ -52,10 +52,11 @@ export interface IndicadoresDashboard {
   variacion: VariacionHistorica | null;
 }
 
+// Componentes evaluados en Saber 11
 export const AREAS: { valor: AreaSaber11; etiqueta: string }[] = [
   { valor: "lectura_critica", etiqueta: "Lectura crítica" },
   { valor: "matematicas", etiqueta: "Matemáticas" },
-  { valor: "ciencias_sociales", etiqueta: "Ciencias sociales" },
+  { valor: "ciencias_sociales", etiqueta: "Sociales y ciudadanas" },
   { valor: "ciencias_naturales", etiqueta: "Ciencias naturales" },
   { valor: "ingles", etiqueta: "Inglés" },
 ];
@@ -70,49 +71,84 @@ export const SECCIONES_INFORME: {
   { valor: "historico", etiqueta: "Análisis histórico" },
 ];
 
+// ================= CLASIFICACIÓN DE DESEMPEÑO =================
+
+export type NivelDesempeno =
+  | "alto"
+  | "intermedio"
+  | "bajo"
+  | "sin_datos";
+
+export const COLORES_DESEMPENO: Record<NivelDesempeno, string> = {
+  alto: "#16A34A",
+  intermedio: "#F59E0B",
+  bajo: "#DC2626",
+  sin_datos: "#9CA3AF",
+};
+
+export function clasificarDesempeno(
+  puntaje: number | null | undefined
+): NivelDesempeno {
+  if (
+    puntaje === null ||
+    puntaje === undefined ||
+    !Number.isFinite(puntaje) ||
+    puntaje < 0 ||
+    puntaje > 100
+  ) {
+    return "sin_datos";
+  }
+
+  if (puntaje >= 65) return "alto";
+  if (puntaje >= 50) return "intermedio";
+
+  return "bajo";
+}
+
+// ================= FUNCIONES AUXILIARES =================
+
 function aNumero(valor: unknown): number | null {
-  if (valor === null || valor === undefined || valor === "") {
+  if (typeof valor !== "number" && typeof valor !== "string") {
     return null;
   }
 
-  const numero = typeof valor === "number" ? valor : Number(valor);
+  if (typeof valor === "string" && valor.trim() === "") {
+    return null;
+  }
 
+  const numero = Number(valor);
   return Number.isFinite(numero) ? numero : null;
 }
 
 function promedio(valores: (number | null)[]): number | null {
-  const validos = valores.filter(
-    (valor): valor is number => valor !== null
-  );
+  let suma = 0;
+  let cantidad = 0;
 
-  if (validos.length === 0) {
-    return null;
+  for (const valor of valores) {
+    if (valor !== null) {
+      suma += valor;
+      cantidad++;
+    }
   }
 
-  const suma = validos.reduce((total, valor) => total + valor, 0);
-
-  return suma / validos.length;
+  return cantidad > 0 ? suma / cantidad : null;
 }
 
 function mediana(valores: number[]): number | null {
-  if (valores.length === 0) {
-    return null;
-  }
+  if (valores.length === 0) return null;
 
   const ordenados = [...valores].sort((a, b) => a - b);
   const mitad = Math.floor(ordenados.length / 2);
 
-  if (ordenados.length % 2 === 0) {
-    return (ordenados[mitad - 1] + ordenados[mitad]) / 2;
-  }
-
-  return ordenados[mitad];
+  return ordenados.length % 2 === 0
+    ? (ordenados[mitad - 1] + ordenados[mitad]) / 2
+    : ordenados[mitad];
 }
 
 function normalizarFiltro(valor: string): string | null {
   const texto = valor.trim();
 
-  if (texto === "" || texto.toLowerCase() === "todos" || texto.toLowerCase() === "todas") {
+  if (!texto || ["todos", "todas"].includes(texto.toLowerCase())) {
     return null;
   }
 
@@ -120,6 +156,8 @@ function normalizarFiltro(valor: string): string | null {
 }
 
 export function etiquetaArea(area: AreaSaber11): string {
+  if (area === "puntaje_global") return "Puntaje global";
+
   return AREAS.find((item) => item.valor === area)?.etiqueta ?? area;
 }
 
@@ -127,24 +165,20 @@ export function formatearNumero(
   valor: number | null,
   decimales = 1
 ): string {
-  return valor === null || Number.isNaN(valor)
-    ? "—"
+  return valor === null || !Number.isFinite(valor)
+    ? "N.D."
     : valor.toFixed(decimales);
 }
 
 export function formatearRangoAnios(anios: number[]): string {
-  if (anios.length === 0) {
-    return "Sin datos";
-  }
-
-  if (anios.length === 1) {
-    return String(anios[0]);
-  }
+  if (anios.length === 0) return "Sin datos";
+  if (anios.length === 1) return String(anios[0]);
 
   return `${anios[0]} - ${anios[anios.length - 1]}`;
 }
 
-// Obtiene los valores distintos y ordenados de un campo para llenar los selectores.
+// ================= FILTROS =================
+
 export function valoresUnicos(
   registros: ResultadoSaber11[],
   obtener: (registro: ResultadoSaber11) => string | number | null | undefined
@@ -154,86 +188,45 @@ export function valoresUnicos(
   for (const registro of registros) {
     const valor = obtener(registro);
 
-    if (valor === null || valor === undefined) {
-      continue;
-    }
-
-    const texto = String(valor).trim();
-
-    if (texto !== "") {
-      valores.add(texto);
+    if (valor !== null && valor !== undefined) {
+      const texto = String(valor).trim();
+      if (texto) valores.add(texto);
     }
   }
 
   return [...valores].sort((a, b) => a.localeCompare(b, "es"));
 }
 
-export function aniosDisponibles(registros: ResultadoSaber11[]): number[] {
+export function aniosDisponibles(
+  registros: ResultadoSaber11[]
+): number[] {
   const anios = new Set<number>();
 
   for (const registro of registros) {
     const anio = aNumero(registro.anio);
-
-    if (anio !== null) {
-      anios.add(anio);
-    }
+    if (anio !== null) anios.add(anio);
   }
 
   return [...anios].sort((a, b) => a - b);
 }
 
-// Aplica todos los filtros del dashboard sobre los registros del ETL.
-// El filtro de área no se aplica aquí: cada gráfica decide si lo usa.
+// Filtra únicamente por año e institución.
+// El área se utiliza directamente en las gráficas.
 export function filtrarRegistros(
   registros: ResultadoSaber11[],
   filtros: FiltrosDashboard
 ): ResultadoSaber11[] {
   const anio = normalizarFiltro(filtros.anio);
-  const periodo = normalizarFiltro(filtros.periodo);
   const institucion = normalizarFiltro(filtros.institucion);
-  const municipio = normalizarFiltro(filtros.municipio);
-  const departamento = normalizarFiltro(filtros.departamento);
-  const naturaleza = normalizarFiltro(filtros.naturaleza);
-
-  const anioNumero = anio !== null ? aNumero(anio) : null;
-  const periodoNumero = periodo !== null ? aNumero(periodo) : null;
 
   return registros.filter((registro) => {
-    if (
-      anioNumero !== null &&
-      aNumero(registro.anio) !== anioNumero
-    ) {
-      return false;
-    }
-
-    if (
-      periodoNumero !== null &&
-      aNumero(registro.periodo) !== periodoNumero
-    ) {
+    if (anio !== null && String(registro.anio) !== anio) {
       return false;
     }
 
     if (
       institucion !== null &&
-      String(registro.nombre_institucion ?? "") !== institucion
-    ) {
-      return false;
-    }
-
-    if (municipio !== null && String(registro.ciudad ?? "") !== municipio) {
-      return false;
-    }
-
-    if (
-      departamento !== null &&
-      String(registro.departamento ?? "") !== departamento
-    ) {
-      return false;
-    }
-
-    if (
-      naturaleza !== null &&
-      String(registro.naturaleza ?? "") !== naturaleza
+      registro.nombre_institucion !== institucion
     ) {
       return false;
     }
@@ -242,8 +235,8 @@ export function filtrarRegistros(
   });
 }
 
-// Calcula los indicadores mostrados en las tarjetas del dashboard,
-// incluyendo la variación entre el primer y el último año disponible.
+// ================= INDICADORES ESTADÍSTICOS =================
+
 export function calcularIndicadores(
   registros: ResultadoSaber11[],
   area: AreaSaber11
@@ -256,48 +249,35 @@ export function calcularIndicadores(
     );
   }
 
-  const areasValidas = AREAS
-    .map((item) => ({
-      area: item.valor,
-      etiqueta: item.etiqueta,
-      valor: promediosPorArea[item.valor],
-    }))
-    .filter(
-      (
-        item
-      ): item is {
-        area: AreaSaber11;
-        etiqueta: string;
-        valor: number;
-      } => item.valor !== null
-    );
-
-  const mejorArea =
-    areasValidas.length > 0
-      ? areasValidas.reduce((mejor, actual) =>
-          actual.valor > mejor.valor ? actual : mejor
-        )
-      : null;
-
-  const promedioGeneral = promedio(
-    areasValidas.map((item) => item.valor)
+  // El puntaje global se calcula por separado
+  promediosPorArea.puntaje_global = promedio(
+    registros.map((registro) => aNumero(registro.puntaje_global))
   );
 
-  const instituciones = new Set(
-    registros
-      .map((registro) => String(registro.nombre_institucion ?? "").trim())
-      .filter(Boolean)
+  let mejorArea: IndicadoresDashboard["mejorArea"] = null;
+
+  for (const item of AREAS) {
+    const valor = promediosPorArea[item.valor];
+
+    if (valor !== null && (!mejorArea || valor > mejorArea.valor)) {
+      mejorArea = { area: item.valor, etiqueta: item.etiqueta, valor };
+    }
+  }
+
+  const promedioGeneral = promedio(
+    AREAS.map((item) => promediosPorArea[item.valor])
+  );
+
+  const instituciones = valoresUnicos(
+    registros, (registro) => registro.nombre_institucion
   );
 
   const anios = aniosDisponibles(registros);
 
-  const periodos = [
-    ...new Set(
-      registros
-        .map((registro) => aNumero(registro.periodo))
-        .filter((valor): valor is number => valor !== null)
-    ),
-  ].sort((a, b) => a - b);
+  const periodos = valoresUnicos(registros, (registro) => registro.periodo)
+    .map(Number)
+    .filter((valor) => valor === 1 || valor === 2)
+    .sort((a, b) => a - b);
 
   const evolucion = new Map<number, number[]>();
 
@@ -305,64 +285,45 @@ export function calcularIndicadores(
     const anio = aNumero(registro.anio);
     const valor = aNumero(registro[area]);
 
-    if (anio === null || valor === null) {
-      continue;
-    }
+    if (anio === null || valor === null) continue;
 
     const valores = evolucion.get(anio) ?? [];
     valores.push(valor);
     evolucion.set(anio, valores);
   }
 
-  const promediosAnuales = [...evolucion.entries()]
-    .map(([anio, valores]) => ({
-      anio,
-      valor: promedio(valores),
-    }))
-    .filter(
-      (item): item is { anio: number; valor: number } =>
-        item.valor !== null
-    )
-    .sort((a, b) => a.anio - b.anio);
-
+  const aniosEvolucion = [...evolucion.keys()].sort((a, b) => a - b);
   let variacion: VariacionHistorica | null = null;
 
-  if (promediosAnuales.length >= 2) {
-    const inicial = promediosAnuales[0];
-    const final = promediosAnuales[promediosAnuales.length - 1];
+  if (aniosEvolucion.length >= 2) {
+    const anioInicial = aniosEvolucion[0];
+    const anioFinal = aniosEvolucion[aniosEvolucion.length - 1];
+    const inicial = promedio(evolucion.get(anioInicial) ?? []);
+    const final = promedio(evolucion.get(anioFinal) ?? []);
 
-    variacion = {
-      anioInicial: inicial.anio,
-      anioFinal: final.anio,
-      inicial: inicial.valor,
-      final: final.valor,
-      diferencia: final.valor - inicial.valor,
-    };
+    if (inicial !== null && final !== null) {
+      variacion = {
+        anioInicial, anioFinal, inicial, final,
+        diferencia: final - inicial,
+      };
+    }
   }
 
   return {
     totalRegistros: registros.length,
-    totalInstituciones: instituciones.size,
-    anios,
-    periodos,
-    promediosPorArea,
-    promedioGeneral,
-    mejorArea,
+    totalInstituciones: instituciones.length,
+    anios, periodos, promediosPorArea, promedioGeneral, mejorArea,
     areaSeleccionada: area,
     promedioAreaSeleccionada: promediosPorArea[area],
     variacion,
   };
 }
 
-// Resume los valores en mínimo, mediana y máximo para la gráfica de caja y bigotes.
+// Estadísticas para la gráfica de caja y bigotes
 export function minimoMedianaMaximo(
   registros: ResultadoSaber11[],
   area: AreaSaber11
-): {
-  minimo: number | null;
-  mediana: number | null;
-  maximo: number | null;
-} {
+) {
   const valores = registros
     .map((registro) => aNumero(registro[area]))
     .filter((valor): valor is number => valor !== null);
