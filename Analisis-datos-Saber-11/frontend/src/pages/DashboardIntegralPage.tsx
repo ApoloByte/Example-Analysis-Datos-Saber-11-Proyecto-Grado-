@@ -9,6 +9,7 @@ import TablaResultados from "../components/TablaResultados";
 import { descargarInforme } from "../services/informes";
 import type { FormatoInforme } from "../services/informes";
 import type { ResultadoSaber11 } from "../types/resultado";
+import AnalisisDesempeno from "../components/AnalisisDesempeno";
 
 import {
   SECCIONES_INFORME,
@@ -282,8 +283,7 @@ export default function DashboardIntegralPage({
                 <>
                   <GraficaComparacion registros={registrosFiltrados} area={filtros.area} />
 
-                  {/* Aquí incorporaremos el análisis de desempeño */}
-
+                  <AnalisisDesempeno registros={registrosFiltrados} area={filtros.area} />
                   <GraficaMapaCalor registros={registrosFiltrados} />
                   <GraficaAdicional registros={registrosFiltrados} tipo="caja_bigotes" area={filtros.area} />
                 </>

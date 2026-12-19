@@ -160,7 +160,7 @@ def grafica_comparacion_instituciones(datos, area):
             colores.append(obtener_color_desempeno(puntaje))
 
     fig, ax = plt.subplots(
-        figsize=(max(12, len(promedios) * 0.45), 9)
+        figsize=(max(10, len(promedios) * 0.32), 8)
     )
 
     barras = ax.bar(
@@ -170,14 +170,14 @@ def grafica_comparacion_instituciones(datos, area):
         width=0.70
     )
 
-    ax.bar_label(barras, fmt="%.1f", padding=4,
-                 fontsize=9, fontweight="bold")
+    ax.bar_label(barras, fmt="%g", padding=3,
+             fontsize=7, fontweight="bold")
 
     ax.set_ylabel("Puntaje promedio")
     ax.set_xlabel("Instituciones educativas oficiales")
     ax.set_ylim(0, escala * 1.06)
     ax.set_yticks(range(0, escala + 1, escala // 5))
-    ax.tick_params(axis="x", rotation=90, labelsize=8)
+    ax.tick_params(axis="x", rotation=90, labelsize=7)
 
     # Leyenda únicamente para los cinco componentes
     if area != "puntaje_global":

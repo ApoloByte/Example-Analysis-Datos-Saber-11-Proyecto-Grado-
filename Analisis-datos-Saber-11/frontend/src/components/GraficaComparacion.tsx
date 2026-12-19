@@ -25,7 +25,7 @@ export default function GraficaComparacion({
     registros.map((registro) => registro.nombre_institucion)
   ).size;
 
-  const anchoGrafica = Math.max(750, totalInstituciones * 45);
+  const anchoGrafica = Math.max(650, totalInstituciones * 25);
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -219,7 +219,7 @@ export default function GraficaComparacion({
               src={imagen}
               alt={`Comparación institucional por ${etiquetaArea(area)}`}
               className="block h-auto max-w-none"
-              style={{ width: "100%", minWidth: anchoGrafica }}
+              style={{ width: anchoGrafica }}
             />
 
           </div>

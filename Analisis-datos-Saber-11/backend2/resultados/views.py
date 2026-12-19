@@ -1,4 +1,3 @@
-
 import json
 
 from django.http import JsonResponse, HttpResponse
@@ -7,7 +6,9 @@ from django.views.decorators.http import require_GET, require_POST
 from inicioSesion.permisos import ROLES_CONSULTA, roles_requeridos
 
 from .models import ResultadoRealSaber11
+from .analisis import analizar_desempeno
 from .graficas import (
+    AREAS,
     INDICADORES,
     grafica_promedio_areas,
     grafica_comparacion_instituciones,
@@ -19,13 +20,12 @@ from .graficas import (
 )
 
 
-# CONSULTA DE RESULTADOS
+# ================= CONSULTA DE RESULTADOS =================
 
 @roles_requeridos(*ROLES_CONSULTA)
 @require_GET
 def mostrar_resultados_view(request):
 
-    # Consulta los resultados guardados
     resultados = ResultadoRealSaber11.objects.select_related(
         "id_institucion"
     ).all()
@@ -33,7 +33,6 @@ def mostrar_resultados_view(request):
     datos = []
 
     for resultado in resultados:
-
         institucion = resultado.id_institucion
 
         datos.append({
@@ -60,34 +59,24 @@ def mostrar_resultados_view(request):
     return JsonResponse({"resultados": datos})
 
 
-# FUNCIONES AUXILIARES
+# ================= FUNCIONES AUXILIARES =================
 
 # Ejecuta la función gráfica y devuelve una imagen PNG
 def responder_grafica(funcion, datos, area=None):
 
     try:
-
         imagen = (
             funcion(datos, area)
             if area is not None
             else funcion(datos)
         )
 
-        return HttpResponse(
-            imagen,
-            content_type="image/png"
-        )
+        return HttpResponse(imagen, content_type="image/png")
 
     except (ValueError, TypeError, KeyError) as error:
-
-        return JsonResponse(
-            {"error": str(error)},
-            status=400
-        )
+        return JsonResponse({"error": str(error)}, status=400)
 
     except Exception:
-
-        # Evita enviar detalles internos del servidor
         return JsonResponse(
             {"error": "Ocurrió un error al generar la gráfica."},
             status=500
@@ -98,36 +87,27 @@ def responder_grafica(funcion, datos, area=None):
 def obtener_registros(request):
 
     try:
-
         cuerpo = json.loads(request.body)
 
     except (json.JSONDecodeError, UnicodeDecodeError):
-
         raise ValueError(
             "El cuerpo de la solicitud no contiene JSON válido."
         )
 
-    # Verifica que el cuerpo sea un diccionario
     if not isinstance(cuerpo, dict):
-
         raise ValueError(
             "La solicitud debe contener un objeto JSON."
         )
 
     registros = cuerpo.get("registros")
 
-    # Verifica que existan registros
     if not isinstance(registros, list) or not registros:
-
         raise ValueError(
             "Debes enviar una lista de registros no vacía."
         )
 
-    # Verifica la estructura de cada registro
     for registro in registros:
-
         if not isinstance(registro, dict):
-
             raise ValueError(
                 "Cada registro debe ser un objeto JSON."
             )
@@ -139,114 +119,120 @@ def obtener_registros(request):
 def procesar_grafica(request, funcion, necesita_area=False):
 
     try:
-
         registros, area = obtener_registros(request)
 
-        # Valida el indicador cuando la gráfica lo necesita
         if necesita_area:
-
             if not isinstance(area, str) or area not in INDICADORES:
-
-                return JsonResponse(
-                    {
-                        "error": "Debes seleccionar un indicador válido."
-                    },
-                    status=400
+                raise ValueError(
+                    "Debes seleccionar un indicador válido."
                 )
 
         return responder_grafica(
-            funcion,
-            registros,
+            funcion, registros,
             area if necesita_area else None
         )
 
     except ValueError as error:
-
-        return JsonResponse(
-            {"error": str(error)},
-            status=400
-        )
+        return JsonResponse({"error": str(error)}, status=400)
 
 
-# VISTAS PARA LA GENERACIÓN DE GRÁFICAS
+# ================= GENERACIÓN DE GRÁFICAS =================
 
-
-# 1. Gráfica de promedios por componente
+# 1. Promedios por componente
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_areas(request):
 
-    return procesar_grafica(
-        request,
-        grafica_promedio_areas
-    )
+    return procesar_grafica(request, grafica_promedio_areas)
 
 
-# 2. Gráfica comparativa entre instituciones
+# 2. Comparación entre instituciones
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_comparacion(request):
 
     return procesar_grafica(
-        request,
-        grafica_comparacion_instituciones,
+        request, grafica_comparacion_instituciones,
         necesita_area=True
     )
 
 
-# 3. Ranking de instituciones
+# 3. Ranking institucional (compatibilidad)
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_ranking(request):
 
     return procesar_grafica(
-        request,
-        grafica_ranking_instituciones,
+        request, grafica_ranking_instituciones,
         necesita_area=True
     )
 
 
-# 4. Mapa de calor por institución
+# 4. Mapa de calor
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_mapa_calor(request):
 
     return procesar_grafica(
-        request,
-        grafica_mapa_calor_instituciones
+        request, grafica_mapa_calor_instituciones
     )
 
 
-# 5. Gráfica circular por componente
+# 5. Gráfica circular (compatibilidad)
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_circular(request):
 
-    return procesar_grafica(
-        request,
-        grafica_circular_areas
-    )
+    return procesar_grafica(request, grafica_circular_areas)
 
 
-# 6. Gráfica de evolución anual
+# 6. Evolución anual
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_evolucion(request):
 
     return procesar_grafica(
-        request,
-        grafica_evolucion_anual,
+        request, grafica_evolucion_anual,
         necesita_area=True
     )
 
 
-# 7. Gráfica de caja y bigotes
+# 7. Caja y bigotes
 @roles_requeridos(*ROLES_CONSULTA)
 @require_POST
 def generar_grafica_caja_bigotes(request):
 
     return procesar_grafica(
-        request,
-        grafica_caja_bigotes,
+        request, grafica_caja_bigotes,
         necesita_area=True
     )
+
+
+# ================= ANÁLISIS DESCRIPTIVO =================
+
+@roles_requeridos(*ROLES_CONSULTA)
+@require_POST
+def generar_analisis_desempeno(request):
+
+    try:
+        registros, area = obtener_registros(request)
+
+        # Solo admite los cinco componentes evaluados
+        if not isinstance(area, str) or area not in AREAS:
+            raise ValueError(
+                "Debes seleccionar un componente válido."
+            )
+
+        # Genera el análisis descriptivo institucional
+        resultado = analizar_desempeno(registros, area)
+
+        return JsonResponse(resultado)
+
+    except (ValueError, TypeError, KeyError) as error:
+        return JsonResponse({"error": str(error)}, status=400)
+
+    except Exception:
+        return JsonResponse(
+            {"error": "Ocurrió un error al generar el análisis."},
+            status=500
+        )

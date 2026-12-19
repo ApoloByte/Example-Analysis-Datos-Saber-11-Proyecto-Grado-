@@ -1,7 +1,6 @@
 
 import SubirArchivo from "../components/SubirArchivo";
 import TablaResultados from "../components/TablaResultados";
-
 import type { RespuestaETL } from "../types/resultado";
 
 // Propiedades que recibimos desde App.tsx
@@ -23,9 +22,27 @@ export default function CargarDatosPage({
   onAbrirDashboard,
 }: CargarDatosPageProps) {
 
+  // Verifica que el procesamiento haya finalizado correctamente
+  const procesamientoExitoso =
+    resultado !== null &&
+    resultado.registros.length > 0 &&
+    resultado.total_errores === 0 &&
+    !cargando &&
+    !error;
+
+  // Determina el estado del procesamiento
+  const estadoProcesamiento = cargando
+    ? "Procesando..."
+    : error
+      ? "Error de procesamiento"
+      : resultado
+        ? procesamientoExitoso
+          ? "Completado"
+          : "Requiere revisión"
+        : "Pendiente";
+
   return (
     <div className="min-h-screen bg-[#F4F6F9]">
-
       <div className="mx-auto max-w-6xl px-6 py-10">
 
         {/* Título del módulo */}
@@ -36,7 +53,7 @@ export default function CargarDatosPage({
 
           <p className="mt-2 text-gray-500">
             Carga y análisis de información académica
-            de las instituciones educativas de Popayán.
+            de las instituciones educativas oficiales de Popayán.
           </p>
         </section>
 
@@ -71,7 +88,11 @@ export default function CargarDatosPage({
               Errores detectados
             </p>
 
-            <p className="mt-2 text-3xl font-bold text-[#3366CC]">
+            <p className={`mt-2 text-3xl font-bold ${
+              resultado && resultado.total_errores > 0
+                ? "text-red-600"
+                : "text-[#3366CC]"
+            }`}>
               {resultado ? resultado.total_errores : "—"}
             </p>
           </div>
@@ -81,16 +102,42 @@ export default function CargarDatosPage({
               Estado del procesamiento
             </p>
 
-            <p className="mt-2 text-lg font-semibold text-[#3366CC]">
-              {cargando
-                ? "Procesando..."
-                : resultado
-                  ? "Completado"
-                  : "Pendiente"}
+            <p className={`mt-2 text-lg font-semibold ${
+              procesamientoExitoso
+                ? "text-green-600"
+                : error
+                  ? "text-red-600"
+                  : resultado && !cargando
+                    ? "text-orange-600"
+                    : "text-[#3366CC]"
+            }`}>
+              {estadoProcesamiento}
             </p>
           </div>
 
         </section>
+
+        {/* Errores de validación del ETL */}
+        {!cargando && !error && resultado && resultado.total_errores > 0 && (
+          <section className="mt-6 rounded-lg border border-orange-200 bg-orange-50 p-5">
+
+            <h3 className="font-semibold text-orange-800">
+              Se encontraron errores de validación
+            </h3>
+
+            <p className="mt-2 text-sm text-orange-700">
+              Corrige los errores del archivo antes de acceder
+              al análisis de resultados.
+            </p>
+
+            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-orange-700">
+              {resultado.errores.map((mensaje, indice) => (
+                <li key={indice}>{mensaje}</li>
+              ))}
+            </ul>
+
+          </section>
+        )}
 
         {/* Vista previa de resultados */}
         <section className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -106,12 +153,16 @@ export default function CargarDatosPage({
 
           <div className="mt-6">
 
-            {resultado ? (
+            {cargando ? (
+              <p className="py-8 text-center text-gray-500">
+                Procesando archivo...
+              </p>
+            ) : resultado && !error ? (
               <TablaResultados registros={resultado.registros} />
             ) : (
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center">
                 <p className="text-gray-400">
-                  Aún no se ha procesado ningún archivo.
+                  No hay resultados disponibles para mostrar.
                 </p>
               </div>
             )}
@@ -119,27 +170,22 @@ export default function CargarDatosPage({
           </div>
         </section>
 
-        {/* Botón para continuar a las gráficas */}
-        {resultado && resultado.registros.length > 0 && (
+        {/* Acceso al análisis únicamente después de una carga exitosa */}
+        {procesamientoExitoso && (
           <div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
 
             <button
               type="button"
               onClick={onVerGraficas}
-              className="rounded-lg border border-[#3366CC] bg-white px-6 py-3
-                         font-semibold text-[#3366CC] shadow-sm
-                         transition hover:bg-blue-50"
+              className="rounded-lg border border-[#3366CC] bg-white px-6 py-3 font-semibold text-[#3366CC] shadow-sm transition hover:bg-blue-50"
             >
               Visualizar gráficas
             </button>
 
-            {/* Acceso directo al dashboard integral con los datos ya procesados */}
             <button
               type="button"
               onClick={onAbrirDashboard}
-              className="rounded-lg bg-[#3366CC] px-8 py-3
-                         font-semibold text-white shadow-sm
-                         transition hover:bg-[#254E9E]"
+              className="rounded-lg bg-[#3366CC] px-8 py-3 font-semibold text-white shadow-sm transition hover:bg-[#254E9E]"
             >
               Abrir dashboard integral →
             </button>
