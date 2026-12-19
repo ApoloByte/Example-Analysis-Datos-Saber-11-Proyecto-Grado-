@@ -53,21 +53,20 @@ export default function TablaResultados({
 
         <table className="min-w-full text-sm text-left">
 
-          {/* Encabezados de la tabla */}
-          <thead className="bg-blue-50 text-blue-950">
-            <tr>
-              <th className="px-4 py-3">Código DANE</th>
-              <th className="px-4 py-3">Institución educativa</th>
-              <th className="px-4 py-3">Año</th>
-              <th className="px-4 py-3">Puntaje global</th>
-              <th className="px-4 py-3">Lectura crítica</th>
-              <th className="px-4 py-3">Matemáticas</th>
-              <th className="px-4 py-3">Sociales</th>
-              <th className="px-4 py-3">Naturales</th>
-              <th className="px-4 py-3">Inglés</th>
-              <th className="px-4 py-3">Estado DANE</th>
-            </tr>
-          </thead>
+        {/* Encabezados de la tabla */}
+        <thead className="bg-blue-50 text-blue-950">
+          <tr>
+            <th className="px-4 py-3">Código DANE</th>
+            <th className="px-4 py-3">Institución educativa</th>
+            <th className="px-4 py-3">Año</th>
+            <th className="px-4 py-3">Lectura crítica</th>
+            <th className="px-4 py-3">Matemáticas</th>
+            <th className="px-4 py-3">Sociales</th>
+            <th className="px-4 py-3">Naturales</th>
+            <th className="px-4 py-3">Inglés</th>
+            <th className="px-4 py-3">Puntaje global</th>
+          </tr>
+        </thead>
 
           {/* Registros enviados desde Django */}
           <tbody className="divide-y divide-gray-200">
@@ -93,10 +92,6 @@ export default function TablaResultados({
                   {registro.anio}
                 </td>
 
-                {/* Puntaje global */}
-                <td className="px-4 py-3 font-semibold text-[#3366CC]">
-                  {mostrarPuntaje(registro.puntaje_global)}
-                </td>
 
                 {/* Lectura crítica */}
                 <td className="px-4 py-3">
@@ -123,9 +118,9 @@ export default function TablaResultados({
                   {mostrarPuntaje(registro.ingles)}
                 </td>
 
-                {/* Estado del código DANE */}
-                <td className="px-4 py-3">
-                  {registro.estado_dane}
+                {/* Puntaje global */}
+                <td className="px-4 py-3 font-semibold text-[#3366CC]">
+                  {mostrarPuntaje(registro.puntaje_global)}
                 </td>
 
               </tr>
