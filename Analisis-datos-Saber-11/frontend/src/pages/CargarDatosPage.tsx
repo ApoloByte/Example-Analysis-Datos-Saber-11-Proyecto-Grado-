@@ -1,5 +1,4 @@
 
-
 import SubirArchivo from "../components/SubirArchivo";
 import TablaResultados from "../components/TablaResultados";
 
@@ -10,7 +9,7 @@ interface CargarDatosPageProps {
   resultado: RespuestaETL | null;
   cargando: boolean;
   error: string | null;
-  subirArchivo: (archivo: File) => Promise<void>;
+  subirArchivo: (archivo: File, referencia?: string) => Promise<void>;
   onVerGraficas: () => void;
 }
 
@@ -24,7 +23,6 @@ export default function CargarDatosPage({
 
   return (
     <div className="min-h-screen bg-[#F4F6F9]">
-
 
       <div className="mx-auto max-w-6xl px-6 py-10">
 

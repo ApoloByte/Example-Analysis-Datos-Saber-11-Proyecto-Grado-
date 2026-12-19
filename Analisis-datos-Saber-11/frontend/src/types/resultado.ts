@@ -1,16 +1,18 @@
+
 // Representa un registro procesado por nuestro ETL
 export interface ResultadoSaber11 {
-  codigo_icfes: string;
+  codigo_icfes?: string | null;
+  codigo_dane: string | null;
   nombre_institucion: string;
   ciudad: string;
   anio: number;
-  periodo: number;
+  periodo: number | null;
+  puntaje_global?: number | null;
   lectura_critica: number | null;
   matematicas: number | null;
   ciencias_sociales: number | null;
   ciencias_naturales: number | null;
   ingles: number | null;
-  codigo_dane: string | null;
   estado_dane: string;
 }
 
@@ -35,8 +37,8 @@ export interface DiagnosticoETL {
 export interface RespuestaETL {
   mensaje: string;
   diagnostico: DiagnosticoETL;
-  errores: ErrorETL[];
+  errores: string[];
   total_errores: number;
   registros: ResultadoSaber11[];
   guardado: boolean;
-} 
+}

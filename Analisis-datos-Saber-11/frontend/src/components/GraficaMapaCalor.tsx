@@ -11,23 +11,26 @@ export default function GraficaMapaCalor({
   registros,
 }: GraficaMapaCalorProps) {
 
-  // Guarda la imagen, el estado de carga y los posibles errores
+  // Guarda la imagen, el estado de carga y los errores
   const [imagen, setImagen] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+
     const controlador = new AbortController();
     let urlImagen: string | null = null;
 
-    // Solicita al backend la generación del mapa de calor
+    // Solicita a Django la generación del mapa de calor
     const obtenerGrafica = async () => {
+
       setCargando(true);
       setError(null);
       setImagen(null);
 
       try {
-        // Solicita el token CSRF necesario para enviar el POST
+
+        // Solicitamos el token CSRF
         const respuestaCSRF = await fetch(
           "http://localhost:8000/api/archivos/csrf/",
           {
@@ -40,7 +43,7 @@ export default function GraficaMapaCalor({
           throw new Error("No se pudo solicitar el token CSRF.");
         }
 
-        // Obtiene el token CSRF almacenado en las cookies
+        // Obtenemos el token almacenado en las cookies
         const token = document.cookie
           .split("; ")
           .find((cookie) => cookie.startsWith("csrftoken="))
@@ -50,7 +53,7 @@ export default function GraficaMapaCalor({
           throw new Error("No se encontró el token CSRF.");
         }
 
-        // Envía los registros al endpoint del mapa de calor
+        // Enviamos los registros procesados a Django
         const respuesta = await fetch(
           "http://localhost:8000/api/resultados/grafica-mapa-calor/",
           {
@@ -65,26 +68,33 @@ export default function GraficaMapaCalor({
           }
         );
 
+        // Verificamos si Django devolvió algún error
         if (!respuesta.ok) {
-          // Intenta mostrar el error enviado por Django
+
           const contenidoError = await respuesta.json().catch(() => null);
 
           throw new Error(
             contenidoError?.error ||
             "No fue posible generar el mapa de calor."
           );
+
         }
 
-        // Convierte la respuesta del backend en una imagen
+        // Convertimos la respuesta en una imagen
         const archivo = await respuesta.blob();
-        urlImagen = URL.createObjectURL(archivo);
 
-        // Muestra la imagen si la solicitud sigue activa
+        if (!archivo.type.includes("image/png")) {
+          throw new Error("Django no devolvió una imagen PNG.");
+        }
+
+        // Mostramos la imagen si la solicitud sigue activa
         if (!controlador.signal.aborted) {
+          urlImagen = URL.createObjectURL(archivo);
           setImagen(urlImagen);
         }
+
       } catch (err) {
-        // Muestra el error sin actualizar un componente desmontado
+
         if (!controlador.signal.aborted) {
           setError(
             err instanceof Error
@@ -92,30 +102,28 @@ export default function GraficaMapaCalor({
               : "Ocurrió un error inesperado."
           );
         }
+
       } finally {
-        // Finaliza el estado de carga
+
         if (!controlador.signal.aborted) {
           setCargando(false);
         }
+
       }
     };
 
-    // Genera la gráfica únicamente si hay registros disponibles
+    // Generamos la gráfica si existen registros
     if (registros.length > 0) {
       obtenerGrafica();
     } else {
-      const temporizador = setTimeout(
-        () =>
-          setError(
-            "No hay registros disponibles para generar el mapa de calor."
-          ),
-        0
+      setImagen(null);
+      setCargando(false);
+      setError(
+        "No hay registros disponibles para generar el mapa de calor."
       );
-
-      return () => clearTimeout(temporizador);
     }
 
-    // Cancela solicitudes y libera la imagen al desmontar o actualizar
+    // Cancelamos solicitudes y liberamos la imagen anterior
     return () => {
       controlador.abort();
 
@@ -123,6 +131,7 @@ export default function GraficaMapaCalor({
         URL.revokeObjectURL(urlImagen);
       }
     };
+
   }, [registros]);
 
   return (
@@ -133,27 +142,42 @@ export default function GraficaMapaCalor({
         Mapa de calor de resultados por institución
       </h3>
 
-      {/* Informa mientras se genera la imagen */}
+      {/* Descripción */}
+      <p className="mt-2 text-sm text-gray-500">
+        Comparación visual del rendimiento de las instituciones
+        educativas oficiales en los cinco componentes evaluados
+        de las pruebas Saber 11.
+      </p>
+
+      {/* Escala de evaluación */}
+      <p className="mt-2 text-xs text-gray-500">
+        Escala de evaluación: 0 a 100 puntos.
+        No incluye el puntaje global.
+      </p>
+
+      {/* Mensaje de carga */}
       {cargando && (
-        <p className="mt-4 text-gray-500">
+        <p className="mt-6 text-gray-500">
           Generando mapa de calor...
         </p>
       )}
 
-      {/* Muestra los errores de generación */}
+      {/* Mensaje de error */}
       {error && (
-        <p className="mt-4 text-red-600">
+        <p role="alert" className="mt-6 text-red-600">
           {error}
         </p>
       )}
 
-      {/* Muestra el mapa de calor generado por Django */}
-      {imagen && (
-        <img
-          src={imagen}
-          alt="Mapa de calor de los resultados Saber 11 por institución y área"
-          className="mt-6 w-full"
-        />
+      {/* Imagen generada por Django */}
+      {imagen && !cargando && (
+        <div className="mt-6 overflow-x-auto">
+          <img
+            src={imagen}
+            alt="Mapa de calor de los cinco componentes Saber 11 por institución"
+            className="mx-auto h-auto max-w-full"
+          />
+        </div>
       )}
 
     </section>

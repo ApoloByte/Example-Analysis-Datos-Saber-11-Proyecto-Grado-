@@ -1,3 +1,4 @@
+
 import io
 import pandas as pd
 import matplotlib
@@ -8,46 +9,114 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
-# Gráfica de promedios por área
+# Componentes evaluados en Saber 11
+AREAS = {
+    "lectura_critica": "Lectura Crítica",
+    "matematicas": "Matemáticas",
+    "ciencias_sociales": "Sociales y Ciudadanas",
+    "ciencias_naturales": "Ciencias Naturales",
+    "ingles": "Inglés"
+}
+
+# Indicadores disponibles para el análisis
+INDICADORES = {
+    "puntaje_global": "Puntaje global",
+    **AREAS
+}
+
+COLORES = [
+    "#3366CC",
+    "#E67E22",
+    "#27AE60",
+    "#8E44AD",
+    "#E74C3C"
+]
+
+
+# FUNCIONES AUXILIARES
+
+# Determina la escala del indicador
+def obtener_escala(area):
+    if area not in INDICADORES:
+        raise ValueError("El indicador seleccionado no es válido.")
+
+    return 500 if area == "puntaje_global" else 100
+
+
+# Convierte los registros en un DataFrame
+def preparar_datos(datos, columnas):
+
+    df = pd.DataFrame(datos)
+    if df.empty:
+        raise ValueError("No existen registros para analizar.")
+
+    for columna in columnas:
+
+        # Si no existe el indicador, se considera un dato faltante
+        if columna not in df.columns:
+            df[columna] = float("nan")
+
+        # Convierte los puntajes a números
+        df[columna] = pd.to_numeric(
+            df[columna], errors="coerce"
+        )
+
+        escala = obtener_escala(columna)
+
+        # Descarta puntajes fuera del rango permitido
+        df[columna] = df[columna].where(
+            df[columna].between(0, escala)
+        )
+
+    return df
+
+
+# Guarda una gráfica PNG en memoria
+def guardar_imagen(fig):
+
+    imagen = io.BytesIO()
+
+    try:
+        fig.tight_layout()
+
+        fig.savefig(
+            imagen,
+            format="png",
+            dpi=150,
+            bbox_inches="tight"
+        )
+
+        return imagen.getvalue()
+
+    finally:
+        plt.close(fig)
+        imagen.close()
+
+
+# 1. GRÁFICA DE PROMEDIOS POR COMPONENTE
+
 def grafica_promedio_areas(datos):
 
-    areas = {
-        "lectura_critica": "Lectura crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales",
-        "ciencias_naturales": "Naturales",
-        "ingles": "Inglés"
-    }
+    columnas = list(AREAS.keys())
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
+    df = preparar_datos(datos, columnas)
 
-    # Calculamos los promedios de cada área
-    promedios = df[list(areas.keys())].apply(
-        pd.to_numeric, errors="coerce"
-    ).mean()
+    promedios = df[columnas].mean()
 
-    # Colores de las barras
-    colores = [
-        "#3366CC",
-        "#E67E22",
-        "#27AE60",
-        "#8E44AD",
-        "#E74C3C"
-    ]
+    if promedios.dropna().empty:
+        raise ValueError("No existen puntajes válidos.")
 
-    # Creamos la gráfica
-    fig, ax = plt.subplots(figsize=(10, 5))
+    fig, ax = plt.subplots(figsize=(11, 5))
 
     barras = ax.bar(
-        list(areas.values()),
+        list(AREAS.values()),
         promedios.values,
-        color=colores,
+        color=COLORES,
         width=0.65
     )
 
     ax.set_title(
-        "Promedio por área - Saber 11",
+        "Promedio por componente - Saber 11",
         fontsize=15,
         fontweight="bold"
     )
@@ -57,55 +126,41 @@ def grafica_promedio_areas(datos):
     ax.grid(axis="y", linestyle="--", alpha=0.3)
     ax.set_axisbelow(True)
 
-    # Mostramos los valores encima de cada barra
     for barra, valor in zip(barras, promedios.values):
+
+        posicion = barra.get_x() + barra.get_width() / 2
+
         if pd.notna(valor):
             ax.text(
-                barra.get_x() + barra.get_width() / 2,
-                valor + 1,
+                posicion,
+                min(valor + 1, 97),
                 f"{valor:.1f}",
                 ha="center",
-                fontsize=11,
+                fontsize=10,
                 fontweight="bold"
             )
+        else:
+            ax.text(
+                posicion,
+                2,
+                "N.D.",
+                ha="center",
+                color="gray"
+            )
 
-    fig.tight_layout()
+    ax.tick_params(axis="x", rotation=15)
 
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-    fig.savefig(imagen, format="png", dpi=150)
-
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
 
 
-# Gráfica comparativa entre instituciones
+# 2. GRÁFICA COMPARATIVA ENTRE INSTITUCIONES
+
 def grafica_comparacion_instituciones(datos, area):
 
-    areas = {
-        "lectura_critica": "Lectura Crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales y Ciudadanas",
-        "ciencias_naturales": "Ciencias Naturales",
-        "ingles": "Inglés"
-    }
+    escala = obtener_escala(area)
 
-    # Validamos el área seleccionada
-    if area not in areas:
-        raise ValueError("El área seleccionada no es válida.")
+    df = preparar_datos(datos, [area])
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
-
-    if df.empty:
-        raise ValueError("No existen registros para comparar.")
-
-    # Convertimos los puntajes a números
-    df[area] = pd.to_numeric(df[area], errors="coerce")
-
-    # Calculamos el promedio de cada institución
     promedios = (
         df.groupby("nombre_institucion")[area]
         .mean()
@@ -115,10 +170,9 @@ def grafica_comparacion_instituciones(datos, area):
 
     if promedios.empty:
         raise ValueError(
-            "No existen puntajes válidos para esta área."
+            "No existen puntajes válidos para este indicador."
         )
 
-    # Creamos la gráfica horizontal
     fig, ax = plt.subplots(
         figsize=(11, max(5, len(promedios) * 0.5))
     )
@@ -136,21 +190,19 @@ def grafica_comparacion_instituciones(datos, area):
         color=colores
     )
 
-    # Colocamos el mayor promedio arriba
     ax.invert_yaxis()
 
-    # Mostramos los puntajes en las barras
     ax.bar_label(
         barras,
         fmt="%.1f",
         padding=4
     )
 
-    ax.set_xlim(0, max(100, float(promedios.max()) + 12))
+    ax.set_xlim(0, escala)
     ax.set_xlabel("Puntaje promedio")
 
     ax.set_title(
-        f"Comparación de instituciones - {areas[area]}",
+        f"Comparación de instituciones - {INDICADORES[area]}",
         fontsize=14,
         fontweight="bold"
     )
@@ -158,49 +210,17 @@ def grafica_comparacion_instituciones(datos, area):
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    fig.tight_layout()
-
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-    fig.savefig(
-        imagen,
-        format="png",
-        dpi=150,
-        bbox_inches="tight"
-    )
-
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
 
 
-# Mapa de calor de los promedios por institución y área
+# 3. MAPA DE CALOR POR INSTITUCIÓN
+
 def grafica_mapa_calor_instituciones(datos):
 
-    areas = {
-        "lectura_critica": "Lectura Crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales y Ciudadanas",
-        "ciencias_naturales": "Ciencias Naturales",
-        "ingles": "Inglés"
-    }
+    columnas = list(AREAS.keys())
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
+    df = preparar_datos(datos, columnas)
 
-    if df.empty:
-        raise ValueError("No existen registros para analizar.")
-
-    columnas = list(areas.keys())
-
-    # Convertimos los puntajes de cada área a valores numéricos
-    for columna in columnas:
-        df[columna] = pd.to_numeric(
-            df[columna], errors="coerce"
-        )
-
-    # Calculamos el promedio de cada institución por área
     promedios = (
         df.groupby("nombre_institucion")[columnas]
         .mean()
@@ -209,26 +229,29 @@ def grafica_mapa_calor_instituciones(datos):
 
     if promedios.empty:
         raise ValueError(
-            "No existen puntajes válidos para generar el mapa de calor."
+            "No existen puntajes válidos para el mapa de calor."
         )
 
-    # Creamos la gráfica
     fig, ax = plt.subplots(
-        figsize=(10, max(5, len(promedios) * 0.5))
+        figsize=(11, max(5, len(promedios) * 0.5))
     )
+
+    # Configura el color de los datos faltantes
+    colores = plt.get_cmap("YlOrRd").copy()
+    colores.set_bad("#D1D5DB")
 
     mapa = ax.imshow(
         promedios.values,
         aspect="auto",
-        cmap="YlOrRd",
+        cmap=colores,
         vmin=0,
         vmax=100
     )
 
-    # Configuramos las etiquetas de los ejes
     ax.set_xticks(range(len(columnas)))
+
     ax.set_xticklabels(
-        list(areas.values()),
+        list(AREAS.values()),
         rotation=20,
         ha="right"
     )
@@ -236,93 +259,71 @@ def grafica_mapa_calor_instituciones(datos):
     ax.set_yticks(range(len(promedios)))
     ax.set_yticklabels(promedios.index)
 
-    # Escribimos el promedio dentro de cada celda
+    # Escribe el puntaje dentro de cada celda
     for fila in range(len(promedios)):
         for columna in range(len(columnas)):
+
             valor = promedios.values[fila, columna]
 
             if pd.notna(valor):
-                color_texto = "white" if valor > 60 else "black"
+                texto = f"{valor:.1f}"
+                color_texto = "white" if valor > 70 else "black"
+            else:
+                texto = "N.D."
+                color_texto = "#374151"
 
-                ax.text(
-                    columna,
-                    fila,
-                    f"{valor:.1f}",
-                    ha="center",
-                    va="center",
-                    color=color_texto,
-                    fontsize=9,
-                    fontweight="bold"
-                )
+            ax.text(
+                columna,
+                fila,
+                texto,
+                ha="center",
+                va="center",
+                color=color_texto,
+                fontsize=9,
+                fontweight="bold"
+            )
 
     ax.set_title(
-        "Mapa de calor - Promedios por institución y área",
+        "Mapa de calor - Promedios por institución",
         fontsize=14,
         fontweight="bold"
     )
 
-    fig.colorbar(mapa, ax=ax, label="Puntaje promedio")
-    fig.tight_layout()
-
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-
-    fig.savefig(
-        imagen,
-        format="png",
-        dpi=150,
-        bbox_inches="tight"
+    fig.colorbar(
+        mapa,
+        ax=ax,
+        label="Puntaje promedio"
     )
 
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
 
 
-# Gráfica circular con la distribución de los promedios por área
+# 4. GRÁFICA CIRCULAR POR COMPONENTE
+
 def grafica_circular_areas(datos):
 
-    areas = {
-        "lectura_critica": "Lectura Crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales y Ciudadanas",
-        "ciencias_naturales": "Ciencias Naturales",
-        "ingles": "Inglés"
-    }
+    columnas = list(AREAS.keys())
 
-    colores = [
-        "#3366CC",
-        "#E67E22",
-        "#27AE60",
-        "#8E44AD",
-        "#E74C3C"
-    ]
+    df = preparar_datos(datos, columnas)
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
+    promedios = df[columnas].mean()
 
-    if df.empty:
-        raise ValueError("No existen registros para analizar.")
-
-    # Calculamos los promedios de cada área
-    promedios = df[list(areas.keys())].apply(
-        pd.to_numeric, errors="coerce"
-    ).mean()
-
-    # Descartamos las áreas sin puntajes válidos
     validos = promedios.dropna()
 
-    if validos.empty:
-        raise ValueError("No existen puntajes válidos para esta gráfica.")
+    if validos.empty or validos.sum() <= 0:
+        raise ValueError(
+            "No existen puntajes suficientes para la gráfica circular."
+        )
 
-    etiquetas = [areas[area] for area in validos.index]
+    etiquetas = [
+        AREAS[area] for area in validos.index
+    ]
+
     colores_validos = [
-        colores[list(areas.keys()).index(area)]
+        COLORES[columnas.index(area)]
         for area in validos.index
     ]
 
-    # Creamos la gráfica circular
     fig, ax = plt.subplots(figsize=(8, 8))
 
     ax.pie(
@@ -335,55 +336,38 @@ def grafica_circular_areas(datos):
     )
 
     ax.set_title(
-        "Distribución de los promedios por área",
-        fontsize=14,
+        "Proporción de la suma de promedios por componente",
+        fontsize=13,
         fontweight="bold"
     )
 
     ax.axis("equal")
-    fig.tight_layout()
 
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-
-    fig.savefig(
-        imagen,
-        format="png",
-        dpi=150,
-        bbox_inches="tight"
-    )
-
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
 
 
-# Evolución anual del promedio de un área
+# 5. GRÁFICA DE EVOLUCIÓN ANUAL
+
 def grafica_evolucion_anual(datos, area):
 
-    areas = {
-        "lectura_critica": "Lectura Crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales y Ciudadanas",
-        "ciencias_naturales": "Ciencias Naturales",
-        "ingles": "Inglés"
-    }
+    escala = obtener_escala(area)
 
-    # Validamos el área seleccionada
-    if area not in areas:
-        raise ValueError("El área seleccionada no es válida.")
+    df = preparar_datos(datos, [area])
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
+    if "anio" not in df.columns:
+        raise ValueError("No existen años disponibles.")
 
-    if df.empty:
-        raise ValueError("No existen registros para analizar.")
+    df["anio"] = pd.to_numeric(
+        df["anio"], errors="coerce"
+    )
 
-    # Convertimos los puntajes a valores numéricos
-    df[area] = pd.to_numeric(df[area], errors="coerce")
+    df = df[
+        df["anio"].between(1900, 2100)
+        & (df["anio"] % 1 == 0)
+    ].copy()
 
-    # Calculamos el promedio de cada año
+    df["anio"] = df["anio"].astype(int)
+
     evolucion = (
         df.groupby("anio")[area]
         .mean()
@@ -393,10 +377,9 @@ def grafica_evolucion_anual(datos, area):
 
     if evolucion.empty:
         raise ValueError(
-            "No existen puntajes válidos para esta área."
+            "No existen puntajes válidos para este indicador."
         )
 
-    # Creamos la gráfica de líneas
     fig, ax = plt.subplots(figsize=(10, 5))
 
     ax.plot(
@@ -407,173 +390,109 @@ def grafica_evolucion_anual(datos, area):
         linewidth=2
     )
 
-    # Mostramos el promedio encima de cada punto
-    for anio, valor in zip(evolucion.index, evolucion.values):
-        ax.text(
-            anio,
-            valor + 1.5,
+    for anio, valor in zip(
+        evolucion.index, evolucion.values
+    ):
+
+        ax.annotate(
             f"{valor:.1f}",
+            (anio, valor),
+            textcoords="offset points",
+            xytext=(0, 8 if valor < escala * 0.95 else -15),
             ha="center",
             fontsize=10,
             fontweight="bold"
         )
 
     ax.set_title(
-        f"Evolución anual - {areas[area]}",
+        f"Evolución anual - {INDICADORES[area]}",
         fontsize=14,
         fontweight="bold"
     )
 
     ax.set_xlabel("Año")
     ax.set_ylabel("Puntaje promedio")
-    ax.set_ylim(0, max(100, float(evolucion.max()) + 12))
+    ax.set_ylim(0, escala)
+
+    # Evita mostrar años con decimales
+    ax.set_xticks(evolucion.index)
+
     ax.grid(linestyle="--", alpha=0.3)
     ax.set_axisbelow(True)
+
+    if len(evolucion) == 1:
+        ax.text(
+            0.5,
+            0.05,
+            "Solo hay un año disponible. No se puede determinar una tendencia.",
+            transform=ax.transAxes,
+            ha="center",
+            fontsize=9,
+            color="gray"
+        )
 
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    fig.tight_layout()
-
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-
-    fig.savefig(
-        imagen,
-        format="png",
-        dpi=150,
-        bbox_inches="tight"
-    )
-
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
 
 
-# Diagrama de caja y bigotes por institución para un área
+# 6. GRÁFICA DE CAJA Y BIGOTES
+
 def grafica_caja_bigotes(datos, area):
 
-    areas = {
-        "lectura_critica": "Lectura Crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales y Ciudadanas",
-        "ciencias_naturales": "Ciencias Naturales",
-        "ingles": "Inglés"
-    }
+    escala = obtener_escala(area)
 
-    # Validamos el área seleccionada
-    if area not in areas:
-        raise ValueError("El área seleccionada no es válida.")
+    df = preparar_datos(datos, [area])
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
-
-    if df.empty:
-        raise ValueError("No existen registros para analizar.")
-
-    # Convertimos los puntajes a valores numéricos
-    df[area] = pd.to_numeric(df[area], errors="coerce")
     df = df.dropna(subset=[area])
 
-    if df.empty:
+    if len(df) < 2:
         raise ValueError(
-            "No existen puntajes válidos para esta área."
+            "Se necesitan al menos dos puntajes válidos."
         )
 
-    # Agrupamos los puntajes de cada institución
-    grupos = []
-    etiquetas = []
-
-    for nombre, grupo in df.groupby("nombre_institucion")[area]:
-        valores = grupo.dropna()
-
-        if not valores.empty:
-            grupos.append(valores.values)
-            etiquetas.append(nombre)
-
-    if not grupos:
-        raise ValueError(
-            "No existen puntajes válidos para esta área."
-        )
-
-    # Creamos la gráfica
-    fig, ax = plt.subplots(
-        figsize=(11, max(5, len(grupos) * 0.6))
-    )
+    fig, ax = plt.subplots(figsize=(8, 6))
 
     cajas = ax.boxplot(
-        grupos,
-        tick_labels=etiquetas,
+        [df[area].values],
         patch_artist=True,
         showmeans=True
     )
 
-    # Damos color a las cajas
+    ax.set_xticks([1])
+    ax.set_xticklabels(["Registros seleccionados"])
+
     for caja in cajas["boxes"]:
         caja.set_facecolor("#3366CC")
         caja.set_alpha(0.65)
 
     ax.set_title(
-        f"Distribución de los puntajes - {areas[area]}",
+        f"Distribución de puntajes - {INDICADORES[area]}",
         fontsize=14,
         fontweight="bold"
     )
 
     ax.set_ylabel("Puntaje")
-    ax.set_ylim(0, max(100, float(df[area].max()) + 12))
+    ax.set_ylim(0, escala)
+
     ax.grid(axis="y", linestyle="--", alpha=0.3)
     ax.set_axisbelow(True)
 
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    # Giramos los nombres de las instituciones para que no se superpongan
-    ax.tick_params(axis="x", rotation=75, labelsize=8)
-
-    fig.tight_layout()
-
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-
-    fig.savefig(
-        imagen,
-        format="png",
-        dpi=150,
-        bbox_inches="tight"
-    )
-
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
 
 
-# Genera un ranking de instituciones por área Saber 11
+# 7. RANKING DE INSTITUCIONES
+
 def grafica_ranking_instituciones(datos, area):
 
-    areas = {
-        "lectura_critica": "Lectura Crítica",
-        "matematicas": "Matemáticas",
-        "ciencias_sociales": "Sociales y Ciudadanas",
-        "ciencias_naturales": "Ciencias Naturales",
-        "ingles": "Inglés"
-    }
+    escala = obtener_escala(area)
 
-    # Validamos el área seleccionada
-    if area not in areas:
-        raise ValueError("El área seleccionada no es válida.")
+    df = preparar_datos(datos, [area])
 
-    # Convertimos los registros en un DataFrame
-    df = pd.DataFrame(datos)
-
-    if df.empty:
-        raise ValueError("No existen registros para analizar.")
-
-    # Convertimos los puntajes a valores numéricos
-    df[area] = pd.to_numeric(df[area], errors="coerce")
-
-    # Agrupamos los puntajes por institución
     ranking = (
         df.groupby("nombre_institucion")[area]
         .mean()
@@ -582,26 +501,24 @@ def grafica_ranking_instituciones(datos, area):
     )
 
     if ranking.empty:
-        raise ValueError("No existen puntajes válidos para esta área.")
+        raise ValueError(
+            "No existen puntajes válidos para este indicador."
+        )
 
-    # Seleccionamos hasta las 5 mejores instituciones
+    # Seleccionamos hasta las cinco mejores instituciones
     mejores = ranking.head(5)
 
-    # Seleccionamos hasta las 5 de menor puntaje,
-    # sin repetir instituciones
+    # Seleccionamos las cinco menores sin repetir instituciones
     restantes = ranking.drop(mejores.index)
     menores = restantes.tail(5)
 
-    # Organizamos las instituciones seleccionadas
     seleccionadas = pd.concat([mejores, menores])
 
-    # Colores para diferenciar los grupos
     colores = (
         ["#3366CC"] * len(mejores)
         + ["#E67E22"] * len(menores)
     )
 
-    # Creamos la gráfica
     fig, ax = plt.subplots(
         figsize=(11, max(5, len(seleccionadas) * 0.6))
     )
@@ -612,21 +529,19 @@ def grafica_ranking_instituciones(datos, area):
         color=colores
     )
 
-    # Mostramos el mayor puntaje arriba
     ax.invert_yaxis()
 
-    # Agregamos los puntajes a las barras
     ax.bar_label(
         barras,
         fmt="%.1f",
         padding=4
     )
 
-    ax.set_xlim(0, 110)
-    ax.set_xlabel("Puntaje por área")
+    ax.set_xlim(0, escala)
+    ax.set_xlabel("Puntaje promedio")
 
     ax.set_title(
-        f"Ranking de instituciones - {areas[area]}",
+        f"Ranking de instituciones - {INDICADORES[area]}",
         fontsize=14,
         fontweight="bold"
     )
@@ -634,19 +549,4 @@ def grafica_ranking_instituciones(datos, area):
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    fig.tight_layout()
-
-    # Guardamos la imagen en memoria
-    imagen = io.BytesIO()
-
-    fig.savefig(
-        imagen,
-        format="png",
-        dpi=150,
-        bbox_inches="tight"
-    )
-
-    plt.close(fig)
-    imagen.seek(0)
-
-    return imagen.getvalue()
+    return guardar_imagen(fig)
