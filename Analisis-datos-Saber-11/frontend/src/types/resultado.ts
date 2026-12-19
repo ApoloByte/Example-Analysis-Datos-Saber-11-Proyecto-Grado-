@@ -12,6 +12,12 @@ export interface ResultadoSaber11 {
   ingles: number | null;
   codigo_dane: string | null;
   estado_dane: string;
+  // Campos opcionales usados por los filtros y el dashboard integral.
+  codigo_municipio?: string | null;
+  departamento?: string | null;
+  naturaleza?: string | null;
+  puntaje_global?: number | null;
+  periodo_icfes?: string | null;
 }
 
 // Representa un error encontrado durante la validación
