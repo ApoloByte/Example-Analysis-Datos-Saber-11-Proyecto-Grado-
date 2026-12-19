@@ -1,34 +1,283 @@
-
 from io import BytesIO
 from datetime import datetime
 from html import escape
+from pathlib import Path
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
     Spacer,
-    HRFlowable,
-    PageBreak,
     Image,
     KeepTogether,
     Table,
     TableStyle,
 )
 
+ESCUDO = Path(__file__).resolve().parent / "recursos" / "escudo_popayan.png"
 
-# Colores provisionales de la plantilla institucional
-AZUL = colors.HexColor("#17365D")
-AZUL_CLARO = colors.HexColor("#EAF0F7")
-AMARILLO = colors.HexColor("#F2C94C")
-GRIS = colors.HexColor("#555555")
-GRIS_CLARO = colors.HexColor("#D9E0E8")
-BLANCO = colors.white
+FUENTE = "Helvetica"
+FUENTE_NEGRILLA = "Helvetica-Bold"
+NEGRO = colors.black
+GRIS = colors.HexColor("#888888")
+MARGEN = 2.54 * cm
 
+
+# ================= NUMERACIÓN DE PÁGINAS =================
+
+class CanvasNumerado(canvas.Canvas):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.paginas = []
+
+    def showPage(self):
+        self.paginas.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        total = len(self.paginas)
+
+        for estado in self.paginas:
+            self.__dict__.update(estado)
+            self.dibujar_encabezado(total)
+            super().showPage()
+
+        super().save()
+
+    def dibujar_encabezado(self, total):
+        self.saveState()
+
+        ancho, alto = self._pagesize
+        izquierda = MARGEN
+        derecha = ancho - MARGEN
+        superior = alto - 1.3 * cm
+        altura = 2.3 * cm
+        inferior = superior - altura
+
+        ancho_encabezado = derecha - izquierda
+        columna_escudo = izquierda + 2.6 * cm
+        columna_pagina = derecha - 3.2 * cm
+
+        # Bordes del encabezado
+        self.setStrokeColor(GRIS)
+        self.setLineWidth(0.6)
+
+        self.rect(
+            izquierda, inferior,
+            ancho_encabezado, altura
+        )
+
+        self.line(
+            columna_escudo, inferior,
+            columna_escudo, superior
+        )
+
+        self.line(
+            columna_pagina, inferior,
+            columna_pagina, superior
+        )
+
+        # Escudo institucional
+        if ESCUDO.is_file():
+            self.drawImage(
+                ImageReader(str(ESCUDO)),
+                izquierda + 0.3 * cm,
+                inferior + 0.2 * cm,
+                width=2 * cm,
+                height=1.9 * cm,
+                preserveAspectRatio=True,
+                anchor="c",
+                mask="auto"
+            )
+
+        centro = (columna_escudo + columna_pagina) / 2
+
+        self.setFillColor(NEGRO)
+        self.setFont(FUENTE_NEGRILLA, 12)
+
+        self.drawCentredString(
+            centro,
+            superior - 0.85 * cm,
+            "ALCALDÍA DE POPAYÁN"
+        )
+
+        self.drawCentredString(
+            centro,
+            superior - 1.45 * cm,
+            "INFORMACIÓN DE RESULTADOS"
+        )
+
+        # Página actual y total
+        self.setFont(FUENTE, 10)
+
+        self.drawCentredString(
+            (columna_pagina + derecha) / 2,
+            inferior + altura / 2 - 3,
+            f"Página {self._pageNumber} de {total}"
+        )
+
+        self.restoreState()
+
+
+# ================= ESTILOS DEL INFORME =================
+
+def crear_estilos():
+    texto = ParagraphStyle(
+        name="Texto",
+        fontName=FUENTE,
+        fontSize=12,
+        leading=18,
+        textColor=NEGRO,
+        alignment=TA_JUSTIFY,
+        spaceAfter=6,
+    )
+
+    return {
+        "texto": texto,
+        "titulo": ParagraphStyle(
+            name="Titulo",
+            parent=texto,
+            fontName=FUENTE_NEGRILLA,
+            alignment=TA_CENTER,
+            spaceAfter=12,
+            keepWithNext=True,
+        ),
+        "seccion": ParagraphStyle(
+            name="Seccion",
+            parent=texto,
+            fontName=FUENTE_NEGRILLA,
+            spaceBefore=12,
+            spaceAfter=6,
+            keepWithNext=True,
+        ),
+        "lista": ParagraphStyle(
+            name="Lista",
+            parent=texto,
+            leftIndent=12,
+            spaceAfter=4,
+        ),
+        "centrado": ParagraphStyle(
+            name="Centrado",
+            parent=texto,
+            alignment=TA_CENTER,
+        ),
+    }
+
+
+# ================= TABLA DE INDICADORES =================
+
+def crear_tabla(indicadores, estilos, ancho):
+    filas = [[
+        Paragraph("<b>Indicador</b>", estilos["texto"]),
+        Paragraph("<b>Valor</b>", estilos["texto"]),
+    ]]
+
+    for indicador in indicadores:
+        if isinstance(indicador, dict):
+            nombre = indicador.get("nombre", "")
+            valor = indicador.get("valor", "")
+        else:
+            nombre, valor = indicador
+
+        filas.append([
+            Paragraph(escape(str(nombre)), estilos["texto"]),
+            Paragraph(escape(str(valor)), estilos["texto"]),
+        ])
+
+    tabla = Table(
+        filas,
+        colWidths=[ancho * 0.65, ancho * 0.35],
+        repeatRows=1
+    )
+
+    tabla.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F2F2F2")),
+        ("GRID", (0, 0), (-1, -1), 0.4, GRIS),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+
+    return tabla
+
+
+# ================= GRÁFICAS Y DESEMPEÑO =================
+
+def agregar_graficos(contenido, graficos, estilos, ancho):
+    titulos_desempeno = {
+        "Desempeño alto",
+        "Desempeño intermedio",
+        "Desempeño bajo",
+    }
+
+    for indice, grafico in enumerate(graficos, 1):
+        titulo = grafico.get("titulo", f"Gráfica {indice}")
+
+        elementos = [
+            Paragraph(escape(str(titulo)), estilos["seccion"])
+        ]
+
+        descripcion = grafico.get("descripcion")
+        if descripcion:
+            elementos.append(
+                Paragraph(escape(str(descripcion)), estilos["texto"])
+            )
+
+        imagen = grafico.get("imagen")
+
+        if imagen:
+            try:
+                if hasattr(imagen, "seek"):
+                    imagen.seek(0)
+
+                figura = Image(
+                    imagen,
+                    width=ancho,
+                    height=10 * cm,
+                    kind="proportional"
+                )
+
+                figura.hAlign = "CENTER"
+                elementos.append(figura)
+
+                elementos.append(Paragraph(
+                    f"Figura {indice}. {escape(str(titulo))}.",
+                    estilos["centrado"]
+                ))
+
+            except Exception:
+                elementos.append(Paragraph(
+                    "No fue posible incorporar la gráfica.",
+                    estilos["texto"]
+                ))
+
+        contenido.append(KeepTogether(elementos))
+
+        for dato in grafico.get("datos") or []:
+            dato = str(dato).strip()
+
+            if dato in titulos_desempeno:
+                estilo = estilos["seccion"]
+            elif dato.split(".", 1)[0].isdigit():
+                estilo = estilos["lista"]
+            else:
+                estilo = estilos["texto"]
+
+            contenido.append(
+                Paragraph(escape(dato), estilo)
+            )
+
+        contenido.append(Spacer(1, 0.4 * cm))
+
+
+# ================= GENERACIÓN DEL PDF =================
 
 def generar_pdf(
     titulo="Informe de resultados Saber 11",
@@ -48,420 +297,67 @@ def generar_pdf(
     documento = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=2 * cm,
-        leftMargin=2 * cm,
-        topMargin=2.1 * cm,
-        bottomMargin=1.8 * cm,
+        rightMargin=MARGEN,
+        leftMargin=MARGEN,
+        topMargin=4.3 * cm,
+        bottomMargin=MARGEN,
         title=titulo,
-        author="Secretaría de Educación Municipal de Popayán",
+        author=subtitulo,
     )
 
-    estilos = getSampleStyleSheet()
-
-    estilos.add(ParagraphStyle(
-        name="PortadaTitulo",
-        parent=estilos["Title"],
-        fontName="Helvetica-Bold",
-        fontSize=23,
-        leading=30,
-        alignment=TA_CENTER,
-        textColor=AZUL,
-        spaceAfter=18,
-    ))
-
-    estilos.add(ParagraphStyle(
-        name="PortadaSubtitulo",
-        parent=estilos["Normal"],
-        fontSize=12,
-        leading=18,
-        alignment=TA_CENTER,
-        textColor=GRIS,
-        spaceAfter=14,
-    ))
-
-    estilos.add(ParagraphStyle(
-        name="Seccion",
-        parent=estilos["Heading2"],
-        fontName="Helvetica-Bold",
-        fontSize=14,
-        leading=18,
-        textColor=AZUL,
-        spaceBefore=12,
-        spaceAfter=9,
-        keepWithNext=True,
-    ))
-
-    estilos.add(ParagraphStyle(
-        name="TextoInforme",
-        parent=estilos["Normal"],
-        fontSize=9.5,
-        leading=14,
-        textColor=GRIS,
-        spaceAfter=6,
-    ))
-
-    estilos.add(ParagraphStyle(
-        name="TituloGrafico",
-        parent=estilos["Heading3"],
-        fontName="Helvetica-Bold",
-        fontSize=11,
-        leading=15,
-        textColor=AZUL,
-        spaceBefore=10,
-        spaceAfter=6,
-        keepWithNext=True,
-    ))
-
+    estilos = crear_estilos()
     contenido = []
 
-    # -------------------------------------------------
-    # 1. PORTADA
-    # -------------------------------------------------
+    def agregar(texto, estilo="texto"):
+        contenido.append(Paragraph(texto, estilos[estilo]))
 
-    contenido.append(Spacer(1, 2.2 * cm))
-
-    contenido.append(HRFlowable(
-        width="35%",
-        thickness=5,
-        color=AMARILLO,
-        hAlign="CENTER",
-        spaceAfter=25,
-    ))
-
-    contenido.append(Paragraph(
-        escape(aplicacion),
-        estilos["PortadaSubtitulo"],
-    ))
-
-    contenido.append(Paragraph(
-        escape(titulo),
-        estilos["PortadaTitulo"],
-    ))
-
-    contenido.append(Paragraph(
-        escape(subtitulo),
-        estilos["PortadaSubtitulo"],
-    ))
-
-    contenido.append(Spacer(1, 0.7 * cm))
-
-    contenido.append(HRFlowable(
-        width="100%",
-        thickness=1.5,
-        color=AZUL,
-        spaceBefore=8,
-        spaceAfter=20,
-    ))
-
-    contenido.append(Paragraph(
-        "INFORME DE ANÁLISIS DE RESULTADOS EDUCATIVOS",
-        estilos["TextoInforme"],
-    ))
-
-    contenido.append(Spacer(1, 0.3 * cm))
-
-    # Datos nuevos del informe integral: fecha, periodo y filtros aplicados.
-    contenido.append(Paragraph(
-        f"<b>Fecha de generación:</b> "
-        f"{datetime.now().strftime('%d/%m/%Y %H:%M')}",
-        estilos["TextoInforme"],
-    ))
+    agregar(escape(titulo.upper()), "titulo")
 
     if periodo:
-        contenido.append(Paragraph(
-            f"<b>Periodo analizado:</b> {escape(str(periodo))}",
-            estilos["TextoInforme"],
-        ))
+        agregar(f"<b>Año(s) analizado(s):</b> {escape(str(periodo))}")
 
-    if filtros:
-        for nombre, valor in filtros.items():
-            contenido.append(Paragraph(
-                f"<b>{escape(str(nombre))}:</b> "
-                f"{escape(str(valor))}",
-                estilos["TextoInforme"],
-            ))
+    agregar(
+        f"<b>Fecha de generación:</b> "
+        f"{datetime.now().strftime('%d/%m/%Y')}"
+    )
 
-    contenido.append(Spacer(1, 1.2 * cm))
+    for nombre, valor in (filtros or {}).items():
+        agregar(f"<b>{escape(str(nombre))}:</b> {escape(str(valor))}")
 
-    contenido.append(HRFlowable(
-        width="100%",
-        thickness=4,
-        color=AMARILLO,
-        spaceBefore=10,
+    agregar("1. Introducción", "seccion")
+
+    agregar(escape(
+        introduccion or
+        "El presente informe analiza los resultados de las pruebas "
+        "Saber 11 de las instituciones educativas oficiales de Popayán."
     ))
 
-    # Las páginas de contenido empiezan después de la portada.
-    contenido.append(PageBreak())
+    ancho = documento.width - 12
 
-    # -------------------------------------------------
-    # 2. INTRODUCCIÓN
-    # -------------------------------------------------
-
-    contenido.append(Paragraph(
-        "1. Introducción",
-        estilos["Seccion"],
-    ))
-
-    contenido.append(Paragraph(
-        escape(
-            introduccion
-            or "Este informe presenta los resultados educativos disponibles "
-            "en la plataforma, de acuerdo con los criterios de consulta "
-            "seleccionados."
-        ),
-        estilos["TextoInforme"],
-    ))
-
-    # -------------------------------------------------
-    # 3. RESUMEN GENERAL
-    # -------------------------------------------------
-
-    contenido.append(Paragraph(
-        "2. Resumen general",
-        estilos["Seccion"],
-    ))
-
-    # Tabla opcional con los indicadores calculados en el dashboard.
     if indicadores:
-        filas = [[
-            Paragraph("<b>Indicador</b>", estilos["TextoInforme"]),
-            Paragraph("<b>Valor</b>", estilos["TextoInforme"]),
-        ]]
-
-        for indicador in indicadores:
-            if isinstance(indicador, dict):
-                nombre = indicador.get("nombre", "")
-                valor = indicador.get("valor", "")
-            else:
-                nombre, valor = indicador
-
-            filas.append([
-                Paragraph(escape(str(nombre)), estilos["TextoInforme"]),
-                Paragraph(escape(str(valor)), estilos["TextoInforme"]),
-            ])
-
-        tabla = Table(filas, colWidths=[9.2 * cm, 6.8 * cm])
-        tabla.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), AZUL_CLARO),
-            ("TEXTCOLOR", (0, 0), (-1, 0), AZUL),
-            ("GRID", (0, 0), (-1, -1), 0.4, GRIS_CLARO),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ("TOPPADDING", (0, 0), (-1, -1), 5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ]))
-        contenido.append(tabla)
-        contenido.append(Spacer(1, 0.5 * cm))
-    else:
-        contenido.append(Paragraph(
-            "Los indicadores se calculan a partir de los registros y "
-            "filtros seleccionados en el dashboard.",
-            estilos["TextoInforme"],
-        ))
-
-    # -------------------------------------------------
-    # 4. DESARROLLO DEL ANÁLISIS
-    # -------------------------------------------------
-
-    contenido.append(Paragraph(
-        "3. Desarrollo del análisis",
-        estilos["Seccion"],
-    ))
+        agregar("2. Resumen general", "seccion")
+        contenido.append(crear_tabla(indicadores, estilos, ancho))
 
     if graficos:
-        for indice, grafico in enumerate(graficos, start=1):
-            titulo_grafico = escape(
-                str(grafico.get("titulo", f"Gráfico {indice}"))
-            )
+        agregar("3. Análisis de resultados", "seccion")
+        agregar_graficos(contenido, graficos, estilos, ancho)
 
-            elementos_grafico = [
-                Paragraph(
-                    titulo_grafico,
-                    estilos["TituloGrafico"],
-                )
-            ]
-
-            descripcion = grafico.get("descripcion", "")
-
-            if descripcion:
-                elementos_grafico.append(Paragraph(
-                    escape(str(descripcion)),
-                    estilos["TextoInforme"],
-                ))
-
-            # La imagen puede recibirse como ruta o archivo binario.
-            imagen = grafico.get("imagen")
-
-            if imagen:
-                try:
-                    imagen_pdf = Image(
-                        imagen,
-                        width=16.5 * cm,
-                        height=9.5 * cm,
-                        kind="proportional",
-                    )
-
-                    imagen_pdf.hAlign = "CENTER"
-                    elementos_grafico.append(imagen_pdf)
-
-                except Exception:
-                    elementos_grafico.append(Paragraph(
-                        "No fue posible incorporar la imagen de este "
-                        "gráfico. Verifique el archivo proporcionado.",
-                        estilos["TextoInforme"],
-                    ))
-
-            contenido.append(KeepTogether(elementos_grafico))
-
-            datos_grafico = grafico.get("datos") or []
-
-            for dato in datos_grafico:
-                contenido.append(Paragraph(
-                    f"• {escape(str(dato))}",
-                    estilos["TextoInforme"],
-                ))
-
-            contenido.append(Spacer(1, 0.5 * cm))
-
-    else:
-        contenido.append(Paragraph(
-            "Los gráficos se muestran a partir de los registros "
-            "seleccionados en el dashboard.",
-            estilos["TextoInforme"],
-        ))
-
-    # -------------------------------------------------
-    # 5. CONCLUSIONES
-    # -------------------------------------------------
-
-    contenido.append(Paragraph(
-        "4. Conclusiones",
-        estilos["Seccion"],
-    ))
-
-    # Conclusiones calculadas a partir de los datos filtrados.
     if conclusiones:
+        agregar("4. Conclusiones", "seccion")
         for conclusion in conclusiones:
-            contenido.append(Paragraph(
-                f"• {escape(str(conclusion))}",
-                estilos["TextoInforme"],
-            ))
-    else:
-        contenido.append(Paragraph(
-            "Las conclusiones se generan a partir de los indicadores y "
-            "gráficas incluidas en este informe.",
-            estilos["TextoInforme"],
-        ))
+            agregar(escape(str(conclusion)))
 
     if hallazgos:
-        contenido.append(Paragraph(
-            "Hallazgos adicionales",
-            estilos["Seccion"],
-        ))
-
+        agregar("Hallazgos adicionales", "seccion")
         for hallazgo in hallazgos:
-            contenido.append(Paragraph(
-                f"• {escape(str(hallazgo))}",
-                estilos["TextoInforme"],
-            ))
-
-    # -------------------------------------------------
-    # 6. FUENTES
-    # -------------------------------------------------
+            agregar(escape(str(hallazgo)))
 
     if fuentes:
-        contenido.append(Paragraph(
-            "Fuentes de información",
-            estilos["Seccion"],
-        ))
-
+        agregar("Fuentes de información", "seccion")
         for fuente in fuentes:
-            contenido.append(Paragraph(
-                f"• {escape(str(fuente))}",
-                estilos["TextoInforme"],
-            ))
+            agregar(escape(str(fuente)))
 
-    contenido.append(Spacer(1, 0.8 * cm))
-
-    contenido.append(Paragraph(
-        f"<b>Fecha de generación del documento:</b> "
-        f"{datetime.now().strftime('%d/%m/%Y %H:%M')}",
-        estilos["TextoInforme"],
-    ))
-
-    # -------------------------------------------------
-    # ENCABEZADO Y PIE DE PÁGINA
-    # -------------------------------------------------
-
-    def dibujar_pagina(canvas, doc):
-        canvas.saveState()
-
-        ancho, alto = A4
-
-        # Encabezado azul.
-        canvas.setFillColor(AZUL)
-        canvas.rect(
-            0,
-            alto - 1.15 * cm,
-            ancho,
-            1.15 * cm,
-            fill=1,
-            stroke=0,
-        )
-
-        # Línea amarilla de identidad visual.
-        canvas.setFillColor(AMARILLO)
-        canvas.rect(
-            0,
-            alto - 1.23 * cm,
-            ancho,
-            0.08 * cm,
-            fill=1,
-            stroke=0,
-        )
-
-        canvas.setFillColor(BLANCO)
-        canvas.setFont("Helvetica-Bold", 9)
-
-        canvas.drawString(
-            2 * cm,
-            alto - 0.72 * cm,
-            "INFORME DE RESULTADOS SABER 11",
-        )
-
-        # Pie de página.
-        canvas.setStrokeColor(GRIS_CLARO)
-        canvas.setLineWidth(0.6)
-        canvas.line(
-            2 * cm,
-            1.45 * cm,
-            ancho - 2 * cm,
-            1.45 * cm,
-        )
-
-        canvas.setFillColor(GRIS)
-        canvas.setFont("Helvetica", 8)
-
-        canvas.drawString(
-            2 * cm,
-            1.05 * cm,
-            "Secretaría de Educación Municipal de Popayán",
-        )
-
-        canvas.drawRightString(
-            ancho - 2 * cm,
-            1.05 * cm,
-            f"Página {doc.page}",
-        )
-
-        canvas.restoreState()
-
-    documento.build(
-        contenido,
-        onFirstPage=dibujar_pagina,
-        onLaterPages=dibujar_pagina,
-    )
+    documento.build(contenido, canvasmaker=CanvasNumerado)
 
     buffer.seek(0)
     return buffer

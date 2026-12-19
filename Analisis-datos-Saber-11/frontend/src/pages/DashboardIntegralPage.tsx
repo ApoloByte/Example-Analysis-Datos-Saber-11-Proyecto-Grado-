@@ -6,13 +6,13 @@ import GraficaComparacion from "../components/GraficaComparacion";
 import GraficasResultados from "../components/GraficaDeBarras";
 import GraficaMapaCalor from "../components/GraficaMapaCalor";
 import TablaResultados from "../components/TablaResultados";
+import AnalisisDesempeno from "../components/AnalisisDesempeno";
+
 import { descargarInforme } from "../services/informes";
 import type { FormatoInforme } from "../services/informes";
 import type { ResultadoSaber11 } from "../types/resultado";
-import AnalisisDesempeno from "../components/AnalisisDesempeno";
 
 import {
-  SECCIONES_INFORME,
   etiquetaArea,
   filtrarRegistros,
 } from "../utils/dashboard";
@@ -20,7 +20,6 @@ import {
 import type {
   FiltrosDashboard,
   SeccionDashboard,
-  SeccionInforme,
 } from "../utils/dashboard";
 
 interface DashboardIntegralPageProps {
@@ -29,7 +28,8 @@ interface DashboardIntegralPageProps {
   onIrACargar: () => void;
 }
 
-// Valores iniciales de los filtros
+// ================= FILTROS INICIALES =================
+
 const filtrosIniciales: FiltrosDashboard = {
   anio: "todos",
   periodo: "todos",
@@ -40,7 +40,8 @@ const filtrosIniciales: FiltrosDashboard = {
   area: "matematicas",
 };
 
-// Secciones del dashboard
+// ================= SECCIONES =================
+
 const pestanas: {
   id: SeccionDashboard;
   nombre: string;
@@ -79,15 +80,22 @@ export default function DashboardIntegralPage({
   onIrACargar,
 }: DashboardIntegralPageProps) {
 
-  // Estados del dashboard
-  const [filtros, setFiltros] = useState<FiltrosDashboard>(filtrosIniciales);
-  const [pestanaActiva, setPestanaActiva] = useState<SeccionDashboard>("resumen");
-  const [formato, setFormato] = useState<FormatoInforme>("pdf");
-  const [alcance, setAlcance] = useState<SeccionInforme>("completo");
-  const [exportando, setExportando] = useState(false);
-  const [errorExportacion, setErrorExportacion] = useState<string | null>(null);
+  // ================= ESTADOS =================
 
-  // Filtrar registros
+  const [filtros, setFiltros] =
+    useState<FiltrosDashboard>(filtrosIniciales);
+
+  const [pestanaActiva, setPestanaActiva] =
+    useState<SeccionDashboard>("resumen");
+
+  const [exportando, setExportando] =
+    useState<FormatoInforme | null>(null);
+
+  const [errorExportacion, setErrorExportacion] =
+    useState<string | null>(null);
+
+  // ================= FILTRADO =================
+
   const registrosFiltrados = useMemo(
     () => filtrarRegistros(registros, filtros),
     [registros, filtros]
@@ -96,49 +104,54 @@ export default function DashboardIntegralPage({
   const restablecerFiltros = () => setFiltros(filtrosIniciales);
 
   const pestanaActual =
-    pestanas.find((pestana) => pestana.id === pestanaActiva) ?? pestanas[0];
+    pestanas.find((pestana) => pestana.id === pestanaActiva)
+    ?? pestanas[0];
 
-  // Exportar informe PDF o Word
-  const exportar = async () => {
+  // ================= EXPORTACIÓN =================
+
+  const exportar = async (formato: FormatoInforme) => {
+
+    if (exportando !== null) return;
+
     if (registrosFiltrados.length === 0) {
       setErrorExportacion("No hay registros para generar el informe.");
       return;
     }
 
-    setExportando(true);
+    setExportando(formato);
     setErrorExportacion(null);
 
     try {
       await descargarInforme({
         formato,
-        seccion: alcance,
         registros: registrosFiltrados,
-        area: filtros.area,
         filtros: {
           anio: filtros.anio,
-          periodo: filtros.periodo,
           institucion: filtros.institucion,
-          municipio: filtros.municipio,
-          departamento: filtros.departamento,
-          naturaleza: filtros.naturaleza,
         },
-      });
+  });
+
     } catch (error) {
       setErrorExportacion(
         error instanceof Error
           ? error.message
           : "Ocurrió un error al generar el informe."
       );
+
     } finally {
-      setExportando(false);
+      setExportando(null);
     }
   };
+
+  const descargaDeshabilitada =
+    exportando !== null || registrosFiltrados.length === 0;
+
+  // ================= INTERFAZ =================
 
   return (
     <div className="min-h-screen bg-[#F4F6F9]">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
 
-        {/* Encabezado */}
         <button
           type="button"
           onClick={onVolver}
@@ -149,8 +162,9 @@ export default function DashboardIntegralPage({
 
         <section className="mb-6">
           <h2 className="text-3xl font-bold text-[#172B4D]">
-            Panel de analisis
+            Panel de análisis
           </h2>
+
           <p className="mt-2 max-w-3xl text-gray-500">
             Consulta, analiza y compara los resultados Saber 11 de las
             instituciones educativas oficiales de Popayán.
@@ -162,9 +176,11 @@ export default function DashboardIntegralPage({
             <h3 className="text-xl font-semibold text-[#172B4D]">
               Aún no hay datos cargados
             </h3>
+
             <p className="mt-2 text-gray-500">
               Primero carga y procesa un archivo de resultados Saber 11.
             </p>
+
             <button
               type="button"
               onClick={onIrACargar}
@@ -185,50 +201,41 @@ export default function DashboardIntegralPage({
 
             {/* Exportación de informes */}
             <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-                <label className="block">
-                  <span className="mb-2 block text-sm font-medium">
-                    Formato del informe
-                  </span>
-                  <select
-                    value={formato}
-                    onChange={(e) => setFormato(e.target.value as FormatoInforme)}
-                    disabled={exportando}
-                    className="w-full rounded-lg border border-gray-300 bg-white p-3 text-sm"
-                  >
-                    <option value="pdf">Documento PDF</option>
-                    <option value="word">Documento Word (.docx)</option>
-                  </select>
-                </label>
 
-                <label className="block">
-                  <span className="mb-2 block text-sm font-medium">
-                    Contenido del informe
-                  </span>
-                  <select
-                    value={alcance}
-                    onChange={(e) => setAlcance(e.target.value as SeccionInforme)}
-                    disabled={exportando}
-                    className="w-full rounded-lg border border-gray-300 bg-white p-3 text-sm"
-                  >
-                    {SECCIONES_INFORME.map((seccion) => (
-                      <option key={seccion.valor} value={seccion.valor}>
-                        {seccion.etiqueta}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <h3 className="text-lg font-semibold text-[#172B4D]">
+                Informe de resultados Saber 11
+              </h3>
 
-                <div className="flex items-end lg:col-span-2">
-                  <button
-                    type="button"
-                    onClick={exportar}
-                    disabled={exportando || registrosFiltrados.length === 0}
-                    className="rounded-lg bg-[#3366CC] px-6 py-3 font-semibold text-white hover:bg-[#254F9E] disabled:opacity-50"
-                  >
-                    {exportando ? "Generando informe..." : "Exportar informe"}
-                  </button>
-                </div>
+              <p className="mt-2 text-sm text-gray-500">
+                Descarga el informe de los cinco componentes evaluados,
+                con sus respectivas gráficas y análisis de desempeño
+                institucional.
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-3">
+
+                <button
+                  type="button"
+                  onClick={() => exportar("pdf")}
+                  disabled={descargaDeshabilitada}
+                  className="rounded-lg bg-[#B91C1C] px-6 py-3 font-semibold text-white hover:bg-[#991B1B] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {exportando === "pdf"
+                    ? "Generando PDF..."
+                    : "Descargar PDF"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => exportar("word")}
+                  disabled={descargaDeshabilitada}
+                  className="rounded-lg bg-[#3366CC] px-6 py-3 font-semibold text-white hover:bg-[#254F9E] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {exportando === "word"
+                    ? "Generando Word..."
+                    : "Descargar Word"}
+                </button>
+
               </div>
 
               {errorExportacion && (
@@ -239,7 +246,10 @@ export default function DashboardIntegralPage({
             </section>
 
             {/* Navegación */}
-            <nav aria-label="Secciones del dashboard" className="mt-6 overflow-x-auto rounded-xl border border-gray-200 bg-white p-2 shadow-sm">
+            <nav
+              aria-label="Secciones del dashboard"
+              className="mt-6 overflow-x-auto rounded-xl border border-gray-200 bg-white p-2 shadow-sm"
+            >
               <div className="flex min-w-max gap-1">
                 {pestanas.map((pestana) => (
                   <button
@@ -282,7 +292,6 @@ export default function DashboardIntegralPage({
               ) : pestanaActiva === "instituciones" ? (
                 <>
                   <GraficaComparacion registros={registrosFiltrados} area={filtros.area} />
-
                   <AnalisisDesempeno registros={registrosFiltrados} area={filtros.area} />
                   <GraficaMapaCalor registros={registrosFiltrados} />
                   <GraficaAdicional registros={registrosFiltrados} tipo="caja_bigotes" area={filtros.area} />

@@ -1,9 +1,6 @@
-// Cliente HTTP para descargar los informes (PDF o Word) del dashboard.
-// Obtiene el token CSRF y envía los registros y filtros al backend.
+// Servicio HTTP para descargar los informes Saber 11 en PDF o Word.
 
-import type { AreaSaber11 } from "../components/FiltrosGraficas";
 import type { ResultadoSaber11 } from "../types/resultado";
-import type { SeccionInforme } from "../utils/dashboard";
 
 const API_BASE = "http://localhost:8000";
 
@@ -11,26 +8,24 @@ export type FormatoInforme = "pdf" | "word";
 
 export interface FiltrosInforme {
   anio: string;
-  periodo: string;
   institucion: string;
-  municipio: string;
-  departamento: string;
-  naturaleza: string;
 }
 
 export interface OpcionesInforme {
   formato: FormatoInforme;
-  seccion: SeccionInforme;
   registros: ResultadoSaber11[];
-  area: AreaSaber11;
   filtros: FiltrosInforme;
 }
 
-// Solicita la cookie CSRF al backend y extrae su valor para el header.
+// ================= TOKEN CSRF =================
+
 async function obtenerTokenCSRF(): Promise<string> {
-  const respuesta = await fetch(`${API_BASE}/api/archivos/csrf/`, {
-    credentials: "include",
-  });
+  const respuesta = await fetch(
+    `${API_BASE}/api/archivos/csrf/`,
+    {
+      credentials: "include",
+    }
+  );
 
   if (!respuesta.ok) {
     throw new Error("No fue posible solicitar el token CSRF.");
@@ -48,54 +43,71 @@ async function obtenerTokenCSRF(): Promise<string> {
   return decodeURIComponent(token);
 }
 
-// Envía los datos al endpoint de exportación y dispara la descarga del archivo.
-// El backend vuelve a filtrar para garantizar que el informe respete los filtros.
+// ================= DESCARGA DEL INFORME =================
+
 export async function descargarInforme({
   formato,
-  seccion,
   registros,
-  area,
   filtros,
 }: OpcionesInforme): Promise<void> {
+
   if (registros.length === 0) {
     throw new Error("No hay registros para generar el informe.");
   }
 
   const token = await obtenerTokenCSRF();
-  const ruta = formato === "pdf" ? "informe-pdf/" : "informe-word/";
 
-  const respuesta = await fetch(`${API_BASE}/api/exportar/${ruta}`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": token,
-    },
-    body: JSON.stringify({
-      registros,
-      area,
-      seccion,
-      filtros,
-    }),
-  });
+  const ruta =
+    formato === "pdf"
+      ? "informe-pdf/"
+      : "informe-word/";
 
+  const respuesta = await fetch(
+    `${API_BASE}/api/exportar/${ruta}`,
+    {
+      method: "POST",
+      credentials: "include",
+
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": token,
+      },
+
+      body: JSON.stringify({
+        registros,
+        filtros,
+      }),
+    }
+  );
+
+  // Validar respuesta del backend
   if (!respuesta.ok) {
     const error = await respuesta.json().catch(() => null);
 
     throw new Error(
-      error?.error || "No fue posible generar el informe solicitado."
+      error?.error ||
+      "No fue posible generar el informe solicitado."
     );
   }
 
+  // Obtener el documento generado
   const archivo = await respuesta.blob();
   const url = URL.createObjectURL(archivo);
+
   const enlace = document.createElement("a");
-  const extension = formato === "pdf" ? "pdf" : "docx";
+
+  const extension =
+    formato === "pdf" ? "pdf" : "docx";
 
   enlace.href = url;
-  enlace.download = `Informe_Saber11_${seccion}.${extension}`;
+
+  enlace.download =
+    `Informe_Resultados_Saber11.${extension}`;
+
   document.body.appendChild(enlace);
+
   enlace.click();
   enlace.remove();
+
   URL.revokeObjectURL(url);
 }
