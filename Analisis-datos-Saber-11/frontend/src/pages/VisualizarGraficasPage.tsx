@@ -108,7 +108,7 @@ export default function VisualizarGraficasPage({
           onClick={onVolver}
           className="mb-6 rounded-lg border border-gray-300 bg-white px-5 py-2 text-[#3366CC] hover:bg-blue-50"
         >
-          ← Volver a los resultados
+          ← Volver
         </button>
 
         {/* Título de la página */}

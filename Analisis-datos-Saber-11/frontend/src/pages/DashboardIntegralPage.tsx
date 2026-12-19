@@ -144,12 +144,12 @@ export default function DashboardIntegralPage({
           onClick={onVolver}
           className="mb-6 rounded-lg border border-gray-300 bg-white px-5 py-2 text-[#3366CC] hover:bg-blue-50"
         >
-          ← Volver a los resultados
+          ← Volver
         </button>
 
         <section className="mb-6">
           <h2 className="text-3xl font-bold text-[#172B4D]">
-            Dashboard integral de analítica
+            Panel de analisis
           </h2>
           <p className="mt-2 max-w-3xl text-gray-500">
             Consulta, analiza y compara los resultados Saber 11 de las

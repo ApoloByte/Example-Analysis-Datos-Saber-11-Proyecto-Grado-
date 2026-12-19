@@ -187,7 +187,7 @@ export default function CargarDatosPage({
               onClick={onAbrirDashboard}
               className="rounded-lg bg-[#3366CC] px-8 py-3 font-semibold text-white shadow-sm transition hover:bg-[#254E9E]"
             >
-              Abrir dashboard integral →
+              Siguiente →
             </button>
 
           </div>
