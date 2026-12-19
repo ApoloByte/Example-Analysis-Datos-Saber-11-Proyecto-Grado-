@@ -19,6 +19,8 @@ psycopg==3.3.5
 psycopg-binary==3.3.5
 pyparsing==3.3.3
 python-dateutil==3.0.0
+# Generación de informes en Word (.docx) del dashboard integral
+python-docx==1.2.0
 reportlab==5.1.0
 six==1.17.0
 sqlparse==0.6.0

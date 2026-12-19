@@ -16,6 +16,8 @@ from reportlab.platypus import (
     PageBreak,
     Image,
     KeepTogether,
+    Table,
+    TableStyle,
 )
 
 
@@ -31,10 +33,15 @@ BLANCO = colors.white
 def generar_pdf(
     titulo="Informe de resultados Saber 11",
     subtitulo="Secretaría de Educación Municipal de Popayán",
+    aplicacion="Analítica Saber 11",
     filtros=None,
     graficos=None,
     hallazgos=None,
     fuentes=None,
+    introduccion=None,
+    indicadores=None,
+    conclusiones=None,
+    periodo=None,
 ):
     buffer = BytesIO()
 
@@ -122,6 +129,11 @@ def generar_pdf(
     ))
 
     contenido.append(Paragraph(
+        escape(aplicacion),
+        estilos["PortadaSubtitulo"],
+    ))
+
+    contenido.append(Paragraph(
         escape(titulo),
         estilos["PortadaTitulo"],
     ))
@@ -148,11 +160,18 @@ def generar_pdf(
 
     contenido.append(Spacer(1, 0.3 * cm))
 
+    # Datos nuevos del informe integral: fecha, periodo y filtros aplicados.
     contenido.append(Paragraph(
         f"<b>Fecha de generación:</b> "
         f"{datetime.now().strftime('%d/%m/%Y %H:%M')}",
         estilos["TextoInforme"],
     ))
+
+    if periodo:
+        contenido.append(Paragraph(
+            f"<b>Periodo analizado:</b> {escape(str(periodo))}",
+            estilos["TextoInforme"],
+        ))
 
     if filtros:
         for nombre, valor in filtros.items():
@@ -175,33 +194,78 @@ def generar_pdf(
     contenido.append(PageBreak())
 
     # -------------------------------------------------
-    # 2. RESUMEN DEL ANÁLISIS
+    # 2. INTRODUCCIÓN
     # -------------------------------------------------
 
     contenido.append(Paragraph(
-        "1. Resumen del análisis",
+        "1. Introducción",
         estilos["Seccion"],
     ))
 
     contenido.append(Paragraph(
-        "Este informe presenta los resultados educativos disponibles "
-        "en la plataforma, de acuerdo con los criterios de consulta "
-        "seleccionados.",
-        estilos["TextoInforme"],
-    ))
-
-    contenido.append(Paragraph(
-        "Los indicadores, comparaciones y hallazgos se incorporarán "
-        "a partir de los datos y análisis proporcionados por el sistema.",
+        escape(
+            introduccion
+            or "Este informe presenta los resultados educativos disponibles "
+            "en la plataforma, de acuerdo con los criterios de consulta "
+            "seleccionados."
+        ),
         estilos["TextoInforme"],
     ))
 
     # -------------------------------------------------
-    # 3. GRÁFICOS Y RESULTADOS
+    # 3. RESUMEN GENERAL
     # -------------------------------------------------
 
     contenido.append(Paragraph(
-        "2. Visualización de resultados",
+        "2. Resumen general",
+        estilos["Seccion"],
+    ))
+
+    # Tabla opcional con los indicadores calculados en el dashboard.
+    if indicadores:
+        filas = [[
+            Paragraph("<b>Indicador</b>", estilos["TextoInforme"]),
+            Paragraph("<b>Valor</b>", estilos["TextoInforme"]),
+        ]]
+
+        for indicador in indicadores:
+            if isinstance(indicador, dict):
+                nombre = indicador.get("nombre", "")
+                valor = indicador.get("valor", "")
+            else:
+                nombre, valor = indicador
+
+            filas.append([
+                Paragraph(escape(str(nombre)), estilos["TextoInforme"]),
+                Paragraph(escape(str(valor)), estilos["TextoInforme"]),
+            ])
+
+        tabla = Table(filas, colWidths=[9.2 * cm, 6.8 * cm])
+        tabla.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), AZUL_CLARO),
+            ("TEXTCOLOR", (0, 0), (-1, 0), AZUL),
+            ("GRID", (0, 0), (-1, -1), 0.4, GRIS_CLARO),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        contenido.append(tabla)
+        contenido.append(Spacer(1, 0.5 * cm))
+    else:
+        contenido.append(Paragraph(
+            "Los indicadores se calculan a partir de los registros y "
+            "filtros seleccionados en el dashboard.",
+            estilos["TextoInforme"],
+        ))
+
+    # -------------------------------------------------
+    # 4. DESARROLLO DEL ANÁLISIS
+    # -------------------------------------------------
+
+    contenido.append(Paragraph(
+        "3. Desarrollo del análisis",
         estilos["Seccion"],
     ))
 
@@ -248,25 +312,51 @@ def generar_pdf(
                         estilos["TextoInforme"],
                     ))
 
-            elementos_grafico.append(Spacer(1, 0.4 * cm))
-
             contenido.append(KeepTogether(elementos_grafico))
+
+            datos_grafico = grafico.get("datos") or []
+
+            for dato in datos_grafico:
+                contenido.append(Paragraph(
+                    f"• {escape(str(dato))}",
+                    estilos["TextoInforme"],
+                ))
+
+            contenido.append(Spacer(1, 0.5 * cm))
 
     else:
         contenido.append(Paragraph(
-            "Los gráficos se mostrarán aquí cuando el archivo de "
-            "análisis los proporcione. Esta sección está preparada "
-            "para incorporar imágenes de resultados reales.",
+            "Los gráficos se muestran a partir de los registros "
+            "seleccionados en el dashboard.",
             estilos["TextoInforme"],
         ))
 
     # -------------------------------------------------
-    # 4. HALLAZGOS
+    # 5. CONCLUSIONES
     # -------------------------------------------------
+
+    contenido.append(Paragraph(
+        "4. Conclusiones",
+        estilos["Seccion"],
+    ))
+
+    # Conclusiones calculadas a partir de los datos filtrados.
+    if conclusiones:
+        for conclusion in conclusiones:
+            contenido.append(Paragraph(
+                f"• {escape(str(conclusion))}",
+                estilos["TextoInforme"],
+            ))
+    else:
+        contenido.append(Paragraph(
+            "Las conclusiones se generan a partir de los indicadores y "
+            "gráficas incluidas en este informe.",
+            estilos["TextoInforme"],
+        ))
 
     if hallazgos:
         contenido.append(Paragraph(
-            "3. Hallazgos del análisis",
+            "Hallazgos adicionales",
             estilos["Seccion"],
         ))
 
@@ -277,7 +367,7 @@ def generar_pdf(
             ))
 
     # -------------------------------------------------
-    # 5. FUENTES
+    # 6. FUENTES
     # -------------------------------------------------
 
     if fuentes:
@@ -291,6 +381,14 @@ def generar_pdf(
                 f"• {escape(str(fuente))}",
                 estilos["TextoInforme"],
             ))
+
+    contenido.append(Spacer(1, 0.8 * cm))
+
+    contenido.append(Paragraph(
+        f"<b>Fecha de generación del documento:</b> "
+        f"{datetime.now().strftime('%d/%m/%Y %H:%M')}",
+        estilos["TextoInforme"],
+    ))
 
     # -------------------------------------------------
     # ENCABEZADO Y PIE DE PÁGINA

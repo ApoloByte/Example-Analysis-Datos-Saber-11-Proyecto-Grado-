@@ -11,6 +11,7 @@ interface CargarDatosPageProps {
   error: string | null;
   subirArchivo: (archivo: File, referencia?: string) => Promise<void>;
   onVerGraficas: () => void;
+  onAbrirDashboard: () => void;
 }
 
 export default function CargarDatosPage({
@@ -19,6 +20,7 @@ export default function CargarDatosPage({
   error,
   subirArchivo,
   onVerGraficas,
+  onAbrirDashboard,
 }: CargarDatosPageProps) {
 
   return (
@@ -119,16 +121,27 @@ export default function CargarDatosPage({
 
         {/* Botón para continuar a las gráficas */}
         {resultado && resultado.registros.length > 0 && (
-          <div className="mt-8 flex justify-end">
+          <div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
 
             <button
               type="button"
               onClick={onVerGraficas}
+              className="rounded-lg border border-[#3366CC] bg-white px-6 py-3
+                         font-semibold text-[#3366CC] shadow-sm
+                         transition hover:bg-blue-50"
+            >
+              Visualizar gráficas
+            </button>
+
+            {/* Acceso directo al dashboard integral con los datos ya procesados */}
+            <button
+              type="button"
+              onClick={onAbrirDashboard}
               className="rounded-lg bg-[#3366CC] px-8 py-3
                          font-semibold text-white shadow-sm
                          transition hover:bg-[#254E9E]"
             >
-              Siguiente: Visualizar gráficas →
+              Abrir dashboard integral →
             </button>
 
           </div>

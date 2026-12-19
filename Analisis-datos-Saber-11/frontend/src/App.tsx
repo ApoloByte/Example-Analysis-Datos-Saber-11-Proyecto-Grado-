@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 // Páginas de la aplicación
 import InicioSesion from "./pages/InicioSesion";
 import CargarDatosPage from "./pages/CargarDatosPage";
+import DashboardIntegralPage from "./pages/DashboardIntegralPage";
 import VisualizarGraficasPage from "./pages/VisualizarGraficasPage";
 import GestionUsuariosPage from "./pages/GestionUsuariosPage";
 
@@ -188,9 +189,22 @@ if (!accesoPermitido) {
                 error={error}
                 subirArchivo={subirArchivo}
                 onVerGraficas={() => setPaginaActual("graficas")}
+                onAbrirDashboard={() => setSeccionActiva("dashboard")}
               />
 
             )
+          )}
+
+          {/* Dashboard integral de analítica (solo funcionario) */}
+          {seccionActiva === "dashboard" && usuario.rol === "funcionario" && (
+            <DashboardIntegralPage
+              registros={resultado?.registros ?? []}
+              onVolver={() => setSeccionActiva("resultados")}
+              onIrACargar={() => {
+                setSeccionActiva("resultados");
+                setPaginaActual("cargar");
+              }}
+            />
           )}
 
           {/* Sección de simulacros (solo funcionario) */}

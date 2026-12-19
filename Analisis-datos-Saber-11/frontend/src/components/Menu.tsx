@@ -30,6 +30,12 @@ export default function Menu({seccionActiva,rol,onSeleccionar,onCerrarSesion,}: 
   // que pueden acceder a ella.
   const opciones: { id: SeccionMenu; nombre: string; roles: Rol[] }[] = [
     {
+      // Nueva sección que centraliza las gráficas de resultados
+      id: "dashboard",
+      nombre: "Dashboard integral",
+      roles: ["funcionario"],
+    },
+    {
       id: "resultados",
       nombre: "Resultados Saber 11",
       roles: ["funcionario"],
