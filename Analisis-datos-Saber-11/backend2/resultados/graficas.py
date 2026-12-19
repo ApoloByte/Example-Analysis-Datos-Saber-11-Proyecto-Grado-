@@ -192,7 +192,7 @@ def grafica_comparacion_instituciones(datos, area):
                   fontsize=9, bbox_transform=fig.transFigure)
 
     configurar_grafica(
-        ax, f"Comparación institucional - {INDICADORES[area]}"
+        ax, f"Componente - {INDICADORES[area]}"
     )
 
     return guardar_imagen(fig)
