@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import "./Registro.css";
 
@@ -8,6 +7,7 @@ export default function Registro({ onVolverLogin }) {
   const [formulario, setFormulario] = useState({
     tipo_documento: "C.C",
     identificacion: "",
+    rol: "Estudiante",
     nombre: "",
     apellido: "",
     correo: "",
@@ -47,17 +47,17 @@ export default function Registro({ onVolverLogin }) {
     setCargando(true);
 
     try {
-      const {
-        confirmarPassword,
-        ...datosRegistro
-      } = formulario;
+      const { confirmarPassword, ...datosRegistro } = formulario;
 
       const respuesta = await fetch(`${API}/usuarios`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(datosRegistro),
+        body: JSON.stringify({
+          ...datosRegistro,
+          tipo_usuario: formulario.rol,
+        }),
       });
 
       const data = await respuesta.json();
@@ -73,6 +73,7 @@ export default function Registro({ onVolverLogin }) {
       setFormulario({
         tipo_documento: "C.C",
         identificacion: "",
+        rol: "Estudiante",
         nombre: "",
         apellido: "",
         correo: "",
@@ -81,9 +82,7 @@ export default function Registro({ onVolverLogin }) {
         confirmarPassword: "",
       });
     } catch (err) {
-      setError(
-        err.message || "No se pudo conectar con el servidor."
-      );
+      setError(err.message || "No se pudo conectar con el servidor.");
     } finally {
       setCargando(false);
     }
@@ -124,6 +123,21 @@ export default function Registro({ onVolverLogin }) {
               placeholder="Ingresa tu documento"
               required
             />
+          </div>
+
+          <div className="registro-campo">
+            <label htmlFor="rol">Tipo de rol</label>
+            <select
+              id="rol"
+              name="rol"
+              value={formulario.rol}
+              onChange={handleChange}
+              required
+            >
+              <option value="Estudiante">Estudiante</option>
+              <option value="Docente">Docente</option>
+              <option value="Funcionario">Funcionario</option>
+            </select>
           </div>
 
           <div className="registro-fila">
