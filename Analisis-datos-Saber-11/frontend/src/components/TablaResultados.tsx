@@ -31,9 +31,9 @@ export default function TablaResultados({
     inicio + REGISTROS_POR_PAGINA
   );
 
-  // Muestra un guion cuando no existe puntaje
-  const mostrarPuntaje = (valor: number | null) => {
-    return valor ?? "—";
+  // Muestra N.D. cuando no existe un puntaje
+  const mostrarPuntaje = (valor?: number | null) => {
+    return valor ?? "N.D.";
   };
 
   // Si no hay registros, mostramos un mensaje
@@ -48,74 +48,81 @@ export default function TablaResultados({
   return (
     <div className="space-y-4">
 
-      {/* Permite desplazarse horizontalmente si hay muchas columnas */}
+      {/* Permite desplazarse horizontalmente */}
       <div className="overflow-x-auto rounded-lg border border-gray-200">
 
         <table className="min-w-full text-sm text-left">
 
-          {/* Encabezados de la tabla */}
-          <thead className="bg-blue-50 text-blue-950">
-            <tr>
-              <th className="px-4 py-3">Código ICFES</th>
-              <th className="px-4 py-3">Institución educativa</th>
-              <th className="px-4 py-3">Año</th>
-              <th className="px-4 py-3">Periodo</th>
-              <th className="px-4 py-3">Lectura crítica</th>
-              <th className="px-4 py-3">Matemáticas</th>
-              <th className="px-4 py-3">Sociales</th>
-              <th className="px-4 py-3">Naturales</th>
-              <th className="px-4 py-3">Inglés</th>
-              <th className="px-4 py-3">Estado DANE</th>
-            </tr>
-          </thead>
+        {/* Encabezados de la tabla */}
+        <thead className="bg-blue-50 text-blue-950">
+          <tr>
+            <th className="px-4 py-3">Código DANE</th>
+            <th className="px-4 py-3">Institución educativa</th>
+            <th className="px-4 py-3">Año</th>
+            <th className="px-4 py-3">Lectura crítica</th>
+            <th className="px-4 py-3">Matemáticas</th>
+            <th className="px-4 py-3">Sociales</th>
+            <th className="px-4 py-3">Naturales</th>
+            <th className="px-4 py-3">Inglés</th>
+            <th className="px-4 py-3">Puntaje global</th>
+          </tr>
+        </thead>
 
           {/* Registros enviados desde Django */}
           <tbody className="divide-y divide-gray-200">
 
             {registrosVisibles.map((registro, indice) => (
               <tr
-                key={`${registro.codigo_icfes}-${registro.anio}-${registro.periodo}-${inicio + indice}`}
+                key={`${registro.codigo_dane}-${registro.anio}-${inicio + indice}`}
                 className="hover:bg-blue-50/50"
               >
-                <td className="px-4 py-3">
-                  {registro.codigo_icfes}
+
+                {/* Código DANE */}
+                <td className="whitespace-nowrap px-4 py-3">
+                  {registro.codigo_dane ?? "N.D."}
                 </td>
 
+                {/* Nombre de la institución */}
                 <td className="px-4 py-3 font-medium">
                   {registro.nombre_institucion}
                 </td>
 
+                {/* Año de presentación */}
                 <td className="px-4 py-3">
                   {registro.anio}
                 </td>
 
-                <td className="px-4 py-3">
-                  {registro.periodo}
-                </td>
 
+                {/* Lectura crítica */}
                 <td className="px-4 py-3">
                   {mostrarPuntaje(registro.lectura_critica)}
                 </td>
 
+                {/* Matemáticas */}
                 <td className="px-4 py-3">
                   {mostrarPuntaje(registro.matematicas)}
                 </td>
 
+                {/* Sociales y ciudadanas */}
                 <td className="px-4 py-3">
                   {mostrarPuntaje(registro.ciencias_sociales)}
                 </td>
 
+                {/* Ciencias naturales */}
                 <td className="px-4 py-3">
                   {mostrarPuntaje(registro.ciencias_naturales)}
                 </td>
 
+                {/* Inglés */}
                 <td className="px-4 py-3">
                   {mostrarPuntaje(registro.ingles)}
                 </td>
 
-                <td className="px-4 py-3">
-                  {registro.estado_dane}
+                {/* Puntaje global */}
+                <td className="px-4 py-3 font-semibold text-[#3366CC]">
+                  {mostrarPuntaje(registro.puntaje_global)}
                 </td>
+
               </tr>
             ))}
 
@@ -136,7 +143,9 @@ export default function TablaResultados({
 
           <button
             type="button"
-            onClick={() => setPaginaActual((pagina) => Math.max(1, pagina - 1))}
+            onClick={() =>
+              setPaginaActual((pagina) => Math.max(1, pagina - 1))
+            }
             disabled={paginaActual === 1}
             className="rounded-md border px-3 py-2 disabled:opacity-40"
           >

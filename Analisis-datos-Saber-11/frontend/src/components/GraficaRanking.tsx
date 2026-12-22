@@ -8,6 +8,16 @@ interface GraficaRankingProps {
   area: AreaSaber11;
 }
 
+// Nombres de los indicadores de evaluación
+const NOMBRES_AREAS: Record<AreaSaber11, string> = {
+  puntaje_global: "Puntaje global",
+  lectura_critica: "Lectura crítica",
+  matematicas: "Matemáticas",
+  ciencias_sociales: "Sociales y ciudadanas",
+  ciencias_naturales: "Ciencias naturales",
+  ingles: "Inglés",
+};
+
 export default function GraficaRanking({
   registros,
   area,
@@ -16,6 +26,9 @@ export default function GraficaRanking({
   const [imagen, setImagen] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Determina la escala según el indicador seleccionado
+  const escala = area === "puntaje_global" ? 500 : 100;
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -69,6 +82,7 @@ export default function GraficaRanking({
 
         if (!respuesta.ok) {
           const mensaje = await respuesta.json().catch(() => null);
+
           throw new Error(
             mensaje?.error || "No fue posible generar el ranking."
           );
@@ -76,13 +90,14 @@ export default function GraficaRanking({
 
         // Convertimos la respuesta en una imagen
         const archivo = await respuesta.blob();
-        urlImagen = URL.createObjectURL(archivo);
 
         if (!controlador.signal.aborted) {
+          urlImagen = URL.createObjectURL(archivo);
           setImagen(urlImagen);
         }
 
       } catch (err) {
+
         if (!controlador.signal.aborted) {
           setError(
             err instanceof Error
@@ -90,15 +105,22 @@ export default function GraficaRanking({
               : "Ocurrió un error inesperado."
           );
         }
+
       } finally {
+
         if (!controlador.signal.aborted) {
           setCargando(false);
         }
+
       }
     };
 
     if (registros.length > 0) {
       obtenerRanking();
+    } else {
+      setImagen(null);
+      setError(null);
+      setCargando(false);
     }
 
     return () => {
@@ -108,18 +130,30 @@ export default function GraficaRanking({
         URL.revokeObjectURL(urlImagen);
       }
     };
+
   }, [registros, area]);
 
   return (
     <section className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
 
+      {/* Título dinámico */}
       <h3 className="text-xl font-semibold text-[#172B4D]">
         Ranking de instituciones educativas
       </h3>
 
+      <p className="mt-2 font-medium text-[#3366CC]">
+        {NOMBRES_AREAS[area]}
+      </p>
+
+      {/* Descripción de la gráfica */}
       <p className="mt-2 text-sm text-gray-500">
         Instituciones con los puntajes más altos y más bajos
-        en el área seleccionada.
+        según el indicador seleccionado.
+      </p>
+
+      {/* Escala del indicador */}
+      <p className="mt-2 text-xs text-gray-500">
+        Escala de evaluación: 0 a {escala} puntos.
       </p>
 
       {cargando && (
@@ -137,7 +171,7 @@ export default function GraficaRanking({
       {imagen && (
         <img
           src={imagen}
-          alt="Ranking de instituciones educativas por área Saber 11"
+          alt={`Ranking de instituciones por ${NOMBRES_AREAS[area]}`}
           className="mt-6 w-full"
         />
       )}

@@ -9,16 +9,26 @@ interface GraficaAdicionalProps {
   area: AreaSaber11;
 }
 
-// Relaciona cada tipo de gráfica con su ruta y su título.
+// Nombres de los indicadores de evaluación
+const NOMBRES_AREAS: Record<AreaSaber11, string> = {
+  puntaje_global: "Puntaje global",
+  lectura_critica: "Lectura crítica",
+  matematicas: "Matemáticas",
+  ciencias_sociales: "Sociales y ciudadanas",
+  ciencias_naturales: "Ciencias naturales",
+  ingles: "Inglés",
+};
+
+// Relaciona cada tipo de gráfica con su ruta y título
 const configuracion = {
   circular: {
     ruta: "grafica-circular/",
-    titulo: "Distribución de los promedios por área",
+    titulo: "Distribución de los promedios por componente",
     necesitaArea: false,
   },
   evolucion: {
     ruta: "grafica-evolucion/",
-    titulo: "Evolución anual del área seleccionada",
+    titulo: "Evolución anual de resultados",
     necesitaArea: true,
   },
   caja_bigotes: {
@@ -33,16 +43,27 @@ export default function GraficaAdicional({
   tipo,
   area,
 }: GraficaAdicionalProps) {
+
   const [imagen, setImagen] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Determina la escala del indicador seleccionado
+  const escala = area === "puntaje_global" ? 500 : 100;
+
+  // Obtiene la configuración de la gráfica seleccionada
+  const opciones = configuracion[tipo];
+
+  // La gráfica circular no depende del indicador seleccionado
+  const areaSolicitada = opciones.necesitaArea ? area : null;
+
   useEffect(() => {
-    // Evita mostrar una gráfica anterior cuando cambian los filtros.
+
     let urlImagen: string | null = null;
     const controlador = new AbortController();
 
     async function cargarGrafica() {
+
       if (registros.length === 0) {
         setImagen(null);
         setError("No hay registros para generar la gráfica.");
@@ -55,7 +76,8 @@ export default function GraficaAdicional({
       setImagen(null);
 
       try {
-        // Solicita la cookie CSRF que Django utiliza para proteger el POST.
+
+        // Solicitamos el token CSRF
         const respuestaCSRF = await fetch(
           "http://localhost:8000/api/archivos/csrf/",
           {
@@ -77,11 +99,9 @@ export default function GraficaAdicional({
           throw new Error("No se encontró el token CSRF.");
         }
 
-        const opciones = configuracion[tipo];
-
-        // Envía los registros y, cuando corresponde, el área seleccionada.
+        // Solicitamos la gráfica correspondiente a Django
         const respuesta = await fetch(
-          `http://localhost:8000/api/resultados/${opciones.ruta}`,
+          `http://localhost:8000/api/resultados/${configuracion[tipo].ruta}`,
           {
             method: "POST",
             credentials: "include",
@@ -92,74 +112,133 @@ export default function GraficaAdicional({
             },
             body: JSON.stringify({
               registros,
-              ...(opciones.necesitaArea ? { area } : {}),
+              ...(areaSolicitada ? { area: areaSolicitada } : {}),
             }),
           },
         );
 
+        // Verificamos si Django devolvió algún error
         if (!respuesta.ok) {
           const detalle = await respuesta.json().catch(() => null);
+
           throw new Error(
             detalle?.error || "No fue posible generar la gráfica.",
           );
         }
 
-        // Convierte la respuesta PNG en una URL que el navegador puede mostrar.
+        // Convertimos la respuesta en una imagen
         const archivo = await respuesta.blob();
-        urlImagen = URL.createObjectURL(archivo);
-        setImagen(urlImagen);
-      } catch (errorCapturado) {
-        if (errorCapturado instanceof Error &&
-            errorCapturado.name === "AbortError") {
-          return;
+
+        if (!controlador.signal.aborted) {
+          urlImagen = URL.createObjectURL(archivo);
+          setImagen(urlImagen);
         }
 
-        setError(
-          errorCapturado instanceof Error
-            ? errorCapturado.message
-            : "Ocurrió un error al generar la gráfica.",
-        );
+      } catch (errorCapturado) {
+
+        if (!controlador.signal.aborted) {
+          setError(
+            errorCapturado instanceof Error
+              ? errorCapturado.message
+              : "Ocurrió un error al generar la gráfica.",
+          );
+        }
+
       } finally {
+
         if (!controlador.signal.aborted) {
           setCargando(false);
         }
+
       }
     }
 
     cargarGrafica();
 
-    // Cancela las solicitudes anteriores y libera la imagen al cambiar filtros.
+    // Cancela solicitudes y libera la imagen anterior
     return () => {
       controlador.abort();
+
       if (urlImagen) {
         URL.revokeObjectURL(urlImagen);
       }
     };
-  }, [registros, tipo, area]);
+
+  }, [registros, tipo, areaSolicitada]);
 
   return (
-    <section className="rounded-xl bg-white p-6 shadow-sm">
-      <h2 className="mb-4 text-lg font-semibold text-gray-800">
-        {configuracion[tipo].titulo}
-      </h2>
+    <section className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
 
-      {cargando && (
-        <p className="text-gray-600">Generando gráfica...</p>
+      {/* Título de la gráfica */}
+      <h3 className="text-xl font-semibold text-[#172B4D]">
+        {opciones.titulo}
+      </h3>
+
+      {/* Indicador seleccionado */}
+      {opciones.necesitaArea && (
+        <>
+          <p className="mt-2 font-medium text-[#3366CC]">
+            {NOMBRES_AREAS[area]}
+          </p>
+
+          <p className="mt-2 text-xs text-gray-500">
+            Escala de evaluación: 0 a {escala} puntos.
+          </p>
+        </>
       )}
 
+      {/* Descripción de la gráfica circular */}
+      {tipo === "circular" && (
+        <p className="mt-2 text-sm text-gray-500">
+          Representación proporcional de los promedios
+          de los cinco componentes evaluados en Saber 11.
+          No incluye el puntaje global.
+        </p>
+      )}
+
+      {/* Descripción de la evolución anual */}
+      {tipo === "evolucion" && (
+        <p className="mt-2 text-sm text-gray-500">
+          Resultados del indicador seleccionado según
+          los años de presentación disponibles.
+        </p>
+      )}
+
+      {/* Descripción de caja y bigotes */}
+      {tipo === "caja_bigotes" && (
+        <p className="mt-2 text-sm text-gray-500">
+          Distribución de los puntajes disponibles,
+          mediana, cuartiles y posibles valores atípicos.
+        </p>
+      )}
+
+      {/* Mensaje de carga */}
+      {cargando && (
+        <p className="mt-6 text-gray-500">
+          Generando gráfica...
+        </p>
+      )}
+
+      {/* Mensaje de error */}
       {error && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="mt-6 text-red-600">
           {error}
         </p>
       )}
 
+      {/* Imagen generada por Django */}
       {imagen && !cargando && (
         <img
           src={imagen}
-          alt={configuracion[tipo].titulo}
-          className="mx-auto h-auto max-w-full"
+          alt={
+            opciones.necesitaArea
+              ? `${opciones.titulo}: ${NOMBRES_AREAS[area]}`
+              : opciones.titulo
+          }
+          className="mx-auto mt-6 h-auto max-w-full"
         />
       )}
+
     </section>
   );
 }
